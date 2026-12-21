@@ -2,6 +2,8 @@
 
 CaK 面向一个人在本机审核多个 SAS Campaign。主流程在 Python 和浏览器中可独立使用。VS Code 中的 Codex 作为同一个 Agent，使用随项目提供的 14 个 Skills 协助分析。Python 不调用模型、SAS、外部数据库或网络服务，只监听本机浏览器连接。使用 Codex 时仍须遵守公司的模型授权和数据边界。
 
+**[Windows 与 VS Code 使用指南](Guide.md)** · 安装 CaK、试跑 deposit/campaign1、审核执行图并从断点继续。
+
 ## 从 GitHub 开始
 
 使用 Python 3.9 或更高版本。克隆仓库，或下载并解压源码，在 VS Code 中打开包含本文件的目录。

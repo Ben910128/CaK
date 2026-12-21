@@ -18,6 +18,7 @@ def build():
         "integrations/workflow.md",
         "integrations/launch.py",
         "Deploy.md",
+        "Guide.md",
         "tests/test_deploy.py",
         "harness.py",
         "Harness.md",
