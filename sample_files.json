@@ -1,0 +1,19 @@
+{
+  "example/metadata/source_tables/ods.csv": "985b5f2d02ba4bc22c03adf6943eaa7c879b4b000022fe846d016c15bb4f79c5",
+  "example/source/campaigns/TD/00_Setup.sas": "7c0be8c8fd865b1f101599aaff64ad168a6e1bf21b75f218f8b1a4bbb809250b",
+  "example/source/campaigns/TD/01_Customer.sas": "b97e7ab96f3ee9ed570b8d74d0697b4edb8f8672e8ab8f69348cca769337b3ed",
+  "example/source/campaigns/TD/02_Balance.sas": "638ad2e75dc51a92bafa91cc8f0c3fd543fdbda259205211feb298e6ab0f665f",
+  "example/source/campaigns/TD/02_Balance_v2.sas": "8806ca7e7ac3f48a5aa50ea615d95e4e43a4dc2e12af602d795a17418da697cb",
+  "example/source/campaigns/TD/03_Merge.sas": "5db9b692502b0aaba27ef46e2e577d710db72a08d6d9edc93a043f58dc42081c",
+  "example/source/campaigns/TD/04_Base.sas": "e67994f31263572899841e326a025159647fd76ad2b7260baaac9ab2a1fb7061",
+  "example/source/campaigns/TD/05_Hygiene.sas": "0e47831040f878d96e792a52b525a55c6d72f39d5336efa2945037acb74ac0f8",
+  "example/source/campaigns/TD/06_Precount.sas": "bb2d01940931e7982b3acf7f0d6dc733c26be4ffee8a0a8372ca99b92d5ccbe3",
+  "example/source/campaigns/TD/07_QC.sas": "de4e539dcfed466db98cf300a1a462a88f905ad9b506495689a892f4c615c26f",
+  "example/source/campaigns/TD/08_Email.sas": "3bd3df740411e8d511eea9c19c2ed7cae74dc0f9ec7b74b0d27eee6a99235d5b",
+  "example/source/campaigns/TD/09_SMS.sas": "e1314cac059fb432613296a5d50d14be044bc59809751bc195bd72fb2498dfdd",
+  "example/source/campaigns/TD/xxx02_Balance.sas": "f046cf1d3e4f6906bdb31ea4616886f3065289237984c3be8bfd96dc5c4d40a2",
+  "example/source/includes/setup.sas": "eacbc613be96d5c36eb050fe7ac0c0fe3abb1a4696fa2a689201cf4caf87571e",
+  "example/source/logs/TD/2026-10-31/02_Balance_v2.log": "aff2dbd3fbade59eb08d9ed7e16e5bec9d5b194bfaa2248c67f95d4a0320b2e2",
+  "example/source/logs/TD/2026-11-30/02_Balance.log": "57ebdcb84137777ebc06e6b7f52d413c43376fad16c1c41eed0a6e2b738bb8a2",
+  "example/source/macros/customer.sas": "e9575defec3c8cc1c18fbdb0a14f89067375efd8b47ca1a2fe188511b36f19c9"
+}

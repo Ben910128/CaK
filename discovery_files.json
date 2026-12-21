@@ -1,0 +1,14 @@
+{
+  "discovery_lab/config.json": "4f06b056545c6885b9971623c02466d4157c0c37a7a53627306d360e69ee91b8",
+  "discovery_lab/metadata/source_tables/retail.csv": "7358fa28de6d4304d8db2222745fbafebfa2935755b8377ae2d994c19f91856a",
+  "discovery_lab/source/campaigns/Account/01_Base.sas": "d5d8c0f66a1ad6f41ff1373e72976e141bb5d6006c98442796c67db3648c049a",
+  "discovery_lab/source/campaigns/Contract/01_Base.sas": "3d3324c9e38821d0b0f69af10071205e9e4e7331a2e15857ea9d4286374a3d82",
+  "discovery_lab/source/campaigns/Implicit/01_Base.sas": "f996a3fae975ea4c21173015cb23e11fd29675d4f3e34c81897e0e2a8a521a91",
+  "discovery_lab/source/campaigns/Monthly/01_Base.sas": "0b1da3ec225a1c9a1e51e2e17e753593c31e80cdefefac8ea77d2f9b6ba28ce3",
+  "discovery_lab/source/campaigns/Term30/01_Base.sas": "5753b996458405f74b841bac825077c0a8cf24d18cc83ced01aab7923fcd6967",
+  "discovery_lab/source/campaigns/Term60/01_Base.sas": "c8198003ba52a6c87a2dc01bb0e04551a9dda6b3936e541a636c59bf78755333",
+  "discovery_lab/source/campaigns/Term90/01_Base.sas": "50e221cf4728ebcf5b3880dbf49e7f478f4639a42738c1e0b3089b73ae7d187a",
+  "discovery_lab/source/campaigns/TermCopy/01_Base.sas": "f2d008eab4509d21a642754fb448ac8bd249d48726d6fbf8d34a71917c91ff25",
+  "samples/attributes.csv": "8370919afa0f724460796b4bcf8988a364244cd1be42868857c0c24bba33ea65",
+  "samples/mapping_reviewed.csv": "37dd9c351a869b57ee68851527259eaca56f77e6639fb63c16d0d19a6e1967aa"
+}

@@ -1,0 +1,4 @@
+interface:
+  display_name: "CaK 任务主控"
+  short_description: "在 VS Code 编排 SAS 分析、审核交接、断点续跑和本机交付"
+  default_prompt: "使用 $cak 分析 advanced 的 deposit/campaign1，先交接人工审核。"

@@ -1,0 +1,4 @@
+interface:
+  display_name: "字段标准答案审核"
+  short_description: "定位标准答案审核入口、检查来源覆盖率与标注版本，保留人工裁决"
+  default_prompt: "使用 $cak-ground-truth 为当前任务准备字段来源审核和版本检查。"

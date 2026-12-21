@@ -1,0 +1,4 @@
+interface:
+  display_name: "交付迁移与知识包"
+  short_description: "从校验过的分析任务生成两个本机交付包并核实快照与待审项"
+  default_prompt: "使用 $cak-delivery 校验当前任务的版本并生成本机交付包。"

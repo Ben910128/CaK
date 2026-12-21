@@ -1,0 +1,4 @@
+interface:
+  display_name: "评估字段血缘"
+  short_description: "核对静态样例回归与已标注来源的精确率、召回率和覆盖范围"
+  default_prompt: "使用 $cak-benchmark 在当前任务上运行已有的可用回归检查并标明评估边界。"

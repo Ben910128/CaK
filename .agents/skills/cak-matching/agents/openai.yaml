@@ -1,0 +1,4 @@
+interface:
+  display_name: "核对属性匹配"
+  short_description: "比对来源映射与 AMP 目录候选，分开说明冲突、建议和人工决定"
+  default_prompt: "使用 $cak-matching 检查当前任务中的目录候选和冲突。"

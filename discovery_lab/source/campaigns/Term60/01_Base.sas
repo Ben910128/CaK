@@ -1,0 +1,20 @@
+/* 先过滤，再分组累计。 */
+%let asof=31DEC2026;
+data work.filtered;
+  set ods.term_contract;
+  if currency='CNY';
+  if active_flag='Y';
+  if maturity_dt >= "&asof."d and maturity_dt <= "&asof."d+60;
+  if not missing(principal);
+  keep cust_id principal;
+run;
+proc summary data=work.filtered nway missing;
+  class cust_id;
+  var principal;
+  output out=work.td_sum sum=total_balance;
+run;
+data wrk.base;
+  set work.td_sum;
+  deposit_amt=total_balance / 10000;
+  keep cust_id deposit_amt;
+run;

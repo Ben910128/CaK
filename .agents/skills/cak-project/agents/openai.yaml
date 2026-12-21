@@ -1,0 +1,4 @@
+interface:
+  display_name: "扫描本机项目"
+  short_description: "Code as Knowledge 工作台 · 扫描本机项目及核对来源证据"
+  default_prompt: "使用 $cak-project 扫描本机项目，列出证据和待核实项。"

@@ -1,0 +1,10 @@
+{
+  "project_id": "RetailLab",
+  "campaign_depth": 2,
+  "paths": {
+    "/lab/common/": "common/"
+  },
+  "macro_search": [
+    "common/macros/"
+  ]
+}

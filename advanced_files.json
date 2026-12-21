@@ -1,0 +1,322 @@
+{
+  "config.json": {
+    "sha256": "d98b662b8db778c84d47f8d2b70b09672ab5f4b154212fb832f84f284e9eaaad",
+    "stamp": 1750000000
+  },
+  "source/campaigns/deposit/campaign1/00_Setup.sas": {
+    "sha256": "d564e07119342ead26411a5d8ea8008c58962debab072b18ed322a68d974c263",
+    "stamp": 1750000000
+  },
+  "source/campaigns/deposit/campaign1/01_Customer.sas": {
+    "sha256": "5c4e2c3a7edcfec80cfcd6326c2534071458be3bd784275ae64866f54b9a63cb",
+    "stamp": 1750000000
+  },
+  "source/campaigns/deposit/campaign1/02_Measure.sas": {
+    "sha256": "97cadddc318985e706715ce562dd5dfb6f55f7be9c4262acc6853bd9fbe3ad73",
+    "stamp": 1750000000
+  },
+  "source/campaigns/deposit/campaign1/02_Measure_v2.sas": {
+    "sha256": "410c633d71e68c4b1003f1e91fafe21c6336fc6471be37169b846175e7de2043",
+    "stamp": 1750000100
+  },
+  "source/campaigns/deposit/campaign1/03_Signal.sas": {
+    "sha256": "46c97c652b6124b08c4ecfafc24d7fb59e84837f8e68bdf4939bfa8af6d6d2aa",
+    "stamp": 1750000000
+  },
+  "source/campaigns/deposit/campaign1/04_Base.sas": {
+    "sha256": "603085ab7872cd21c2c31c9bb306bac24348fe55a79b4873b808f6d1707c8ee2",
+    "stamp": 1750000000
+  },
+  "source/campaigns/deposit/campaign1/05_Hygiene.sas": {
+    "sha256": "868a51da719720cbf18974ff9f1fcd73f369cb3f6bf3a3ea75b276fcae1bcaf4",
+    "stamp": 1750000000
+  },
+  "source/campaigns/deposit/campaign1/06_Precount.sas": {
+    "sha256": "7242647ed5e7ff3400368f0fb27229b703c130d72cc9abb0409b92cf2934d0a4",
+    "stamp": 1750000000
+  },
+  "source/campaigns/deposit/campaign1/07_QC.sas": {
+    "sha256": "74ab692a4da4ebcb77f22933f2c138954f8bb5b90972cf968d62a21f142bf0f5",
+    "stamp": 1750000000
+  },
+  "source/campaigns/deposit/campaign1/08_Email.sas": {
+    "sha256": "3ff016cdf089a95ef84ccc553e1b4b7c69d778acaae56ab705ec27dc5603b86e",
+    "stamp": 1750000000
+  },
+  "source/campaigns/deposit/campaign1/09_SMS.sas": {
+    "sha256": "f032b408bc8119809eec4b2ac222f7056372c8dd0702c5bfa74f31717eb2ffd0",
+    "stamp": 1750000000
+  },
+  "source/campaigns/deposit/campaign1/10_Channel_Archive.sas": {
+    "sha256": "ac22d1b4ac4c9f8b6d52b0e577ff9f30d0ef766949db1052f695da8a7bf8c2d5",
+    "stamp": 1750000000
+  },
+  "source/campaigns/deposit/campaign1/11_Channel_Sampling.sas": {
+    "sha256": "addb2419a4df6e09aa68f7017317020d3b3daf6591a108febaf51520e976a3b9",
+    "stamp": 1750000000
+  },
+  "source/campaigns/deposit/campaign1/Z_Duplicate.sas": {
+    "sha256": "5c4e2c3a7edcfec80cfcd6326c2534071458be3bd784275ae64866f54b9a63cb",
+    "stamp": 1750000000
+  },
+  "source/campaigns/deposit/campaign1/xxx02_Measure.sas": {
+    "sha256": "1705dba830f78bc5ec5987951c2c0c80d94dd0590149f04034ec696bbbf0279d",
+    "stamp": 1750000000
+  },
+  "source/campaigns/deposit/campaign2/202610/00_Setup.sas": {
+    "sha256": "31801bc7709ab492367a8eac5e652eb85f2ce8144f20ad3e244017533a672199",
+    "stamp": 1750000000
+  },
+  "source/campaigns/deposit/campaign2/202610/01_Customer.sas": {
+    "sha256": "3809718dc61774208e6391fa657c8480620f492926352cf005d6dda9e4a900c5",
+    "stamp": 1750000000
+  },
+  "source/campaigns/deposit/campaign2/202610/02_Measure.sas": {
+    "sha256": "44c99c6d17c8ce8839b9724e2565d40b9a3d5abfc84d3607b29bb36f1fc7619c",
+    "stamp": 1750000000
+  },
+  "source/campaigns/deposit/campaign2/202610/03_Signal.sas": {
+    "sha256": "57072c3c836456dfa881f25b8548f53055f47ead19e1ce01b3673ec04a474ddc",
+    "stamp": 1750000000
+  },
+  "source/campaigns/deposit/campaign2/202610/04_Base.sas": {
+    "sha256": "dfd6e509f8e6a4f78bd10469fb10c50c14f331b5ab3ca4d456789432e4ad6269",
+    "stamp": 1750000000
+  },
+  "source/campaigns/deposit/campaign2/202610/05_Hygiene.sas": {
+    "sha256": "27baef854d129ca9c370a4b043bb64d6c7d5efd09b91a4316bc7eb94f077d501",
+    "stamp": 1750000000
+  },
+  "source/campaigns/deposit/campaign2/202610/06_Precount.sas": {
+    "sha256": "44f8e6499ff801fb92a0e5f4d757b21ebaef6502113fd19f37ec1061e8b0bfb2",
+    "stamp": 1750000000
+  },
+  "source/campaigns/deposit/campaign2/202610/07_QC.sas": {
+    "sha256": "b5f987e31881e0ac0619097322569ba66cde2269ce756c75dcfae46c86090d4a",
+    "stamp": 1750000000
+  },
+  "source/campaigns/deposit/campaign2/202610/08_Email.sas": {
+    "sha256": "1949c40800241e3adf88d39deff659c3ba8e14df181c2de429d96628f74ddfec",
+    "stamp": 1750000000
+  },
+  "source/campaigns/deposit/campaign2/202610/09_SMS.sas": {
+    "sha256": "ebe39b4c323ce66771b4408243a313dc053e7e4e86220aabf805441c45da5920",
+    "stamp": 1750000000
+  },
+  "source/campaigns/deposit/campaign2/202610/10_Channel_Archive.sas": {
+    "sha256": "fed2ede92bcffd56209efd5990160d0788a7ce2ea4fce4868df511cf2b924ff5",
+    "stamp": 1750000000
+  },
+  "source/campaigns/deposit/campaign2/202610/11_Channel_Trend.sas": {
+    "sha256": "ed02439efa6cda8a23ff8c03c0bd35132a04d3b468a706d8efe64f6a97de6a7d",
+    "stamp": 1750000000
+  },
+  "source/campaigns/deposit/campaign2/202611/00_Setup.sas": {
+    "sha256": "be619f43ebaad429516ec686aeedb58c5b6ee04ba2f51cdf2e31c277ca5469a4",
+    "stamp": 1750000000
+  },
+  "source/campaigns/deposit/campaign2/202611/01_Customer.sas": {
+    "sha256": "4311f266e0f912d9a628b1e89b6c503e8af09d597c52f5ec1e1fb01d7919b524",
+    "stamp": 1750000000
+  },
+  "source/campaigns/deposit/campaign2/202611/02_Measure.sas": {
+    "sha256": "ab13991756c43e581b1f6ded84f5b8dca88e90f73cad74a353e2824ba0985e0f",
+    "stamp": 1750000000
+  },
+  "source/campaigns/deposit/campaign2/202611/03_Signal.sas": {
+    "sha256": "f44ed122ddcce29d2a927220fad23d055c986237734f91f33d124cd660dfaf9a",
+    "stamp": 1750000000
+  },
+  "source/campaigns/deposit/campaign2/202611/04_Base.sas": {
+    "sha256": "f24f53f1741bc010c2d9ca794269077dec4ac6f3c3ba065b5b12f330f3667e13",
+    "stamp": 1750000000
+  },
+  "source/campaigns/deposit/campaign2/202611/05_Hygiene.sas": {
+    "sha256": "5e9219c028406005e2dbd7cbc3708e64475c72fb9edbfd3ef614f286db02e532",
+    "stamp": 1750000000
+  },
+  "source/campaigns/deposit/campaign2/202611/06_Precount.sas": {
+    "sha256": "06d9a0998e1014d5165142cfe4299c54d73eee626658f048224130a2192a2c45",
+    "stamp": 1750000000
+  },
+  "source/campaigns/deposit/campaign2/202611/07_QC.sas": {
+    "sha256": "2e545fc766a0e46ea0f2191ea9808e843426678683fff37309b32ff13dd9ac5c",
+    "stamp": 1750000000
+  },
+  "source/campaigns/deposit/campaign2/202611/08_Email.sas": {
+    "sha256": "46c82a80fd3424e044f721a01271d847f88a6df1eedf0051d7d3305d2ca2b942",
+    "stamp": 1750000000
+  },
+  "source/campaigns/deposit/campaign2/202611/09_SMS.sas": {
+    "sha256": "bd1f7effd1c872ed0d3d11e629f4481743c0de7659786a24099d897cc39759f2",
+    "stamp": 1750000000
+  },
+  "source/campaigns/deposit/campaign2/202611/10_Channel_Archive.sas": {
+    "sha256": "a31c9f430ab908127a7cbd6fc0551c52e269f9cf6a7ee64b275e5621ed5862b5",
+    "stamp": 1750000000
+  },
+  "source/campaigns/deposit/campaign2/202611/11_Channel_Trend.sas": {
+    "sha256": "ed02439efa6cda8a23ff8c03c0bd35132a04d3b468a706d8efe64f6a97de6a7d",
+    "stamp": 1750000000
+  },
+  "source/campaigns/wealth/campaign3/A_sources/00_Setup.sas": {
+    "sha256": "0b66822276fe699ff5b4c3f38f88a3a29c41c97b8809d81dc0b6668a1d1d55ed",
+    "stamp": 1750000000
+  },
+  "source/campaigns/wealth/campaign3/A_sources/01_Customer.sas": {
+    "sha256": "333a0a99e0669e18869d38345be778dae8954d85605e05cb9af3eb03e66a3f17",
+    "stamp": 1750000000
+  },
+  "source/campaigns/wealth/campaign3/A_sources/02_Measure.sas": {
+    "sha256": "9514d6aae203c10f8070b5c2c078ee8860cead18ef61fb298414ceb91d1a5326",
+    "stamp": 1750000000
+  },
+  "source/campaigns/wealth/campaign3/A_sources/03_Signal.sas": {
+    "sha256": "a6939b76a15eea7ac2c74fdc5b082a4baef7735925eb0edc5a65b58efe0b1839",
+    "stamp": 1750000000
+  },
+  "source/campaigns/wealth/campaign3/B_audience/04_Base.sas": {
+    "sha256": "08853bd88bfc8caecfdbaf030027a496312cf2defce8888539817b46cbfecd29",
+    "stamp": 1750000000
+  },
+  "source/campaigns/wealth/campaign3/B_audience/04_Base_v3.sas": {
+    "sha256": "14361ccac39248dd1a4328ecd00f97ff479553e0c33e35d453d8d425862de67f",
+    "stamp": 1740000000
+  },
+  "source/campaigns/wealth/campaign3/B_audience/05_Hygiene.sas": {
+    "sha256": "00417d1bbf14dd525b16bafa9e084a58f1b5e0b85af1cdef12de55b2ed4e96b2",
+    "stamp": 1750000000
+  },
+  "source/campaigns/wealth/campaign3/B_audience/06_Precount.sas": {
+    "sha256": "06598d5c8c39b6c2a04df6048449f5342c90ac2fa5aa908d70bf5c173c23504e",
+    "stamp": 1750000000
+  },
+  "source/campaigns/wealth/campaign3/C_delivery/07_QC.sas": {
+    "sha256": "7c55bf4493128d81577399d3bb8390c81a5bd1c46b5adbf1f4754a7de5dbf30a",
+    "stamp": 1750000000
+  },
+  "source/campaigns/wealth/campaign3/C_delivery/08_Email.sas": {
+    "sha256": "dce222afb0c9e17b1c84fcabf28a3aa48ad542fbac4ae0f35f6036169513f675",
+    "stamp": 1750000000
+  },
+  "source/campaigns/wealth/campaign3/C_delivery/09_SMS.sas": {
+    "sha256": "a508b0675ea05bbf8bcda12a60277aabaa2dcfc79dfaaead8947f3e13b42aac6",
+    "stamp": 1750000000
+  },
+  "source/campaigns/wealth/campaign3/C_delivery/10_Channel_Archive.sas": {
+    "sha256": "362e5986ddccfd31a68575cdee14ca8350c92ecb1252b653bddcebad19be6ed9",
+    "stamp": 1750000000
+  },
+  "source/campaigns/wealth/campaign3/C_delivery/11_Channel_Model.sas": {
+    "sha256": "e0833078ff7109a3fe5faca313877daee9df14c037c661ed787e0d61041f99ad",
+    "stamp": 1750000000
+  },
+  "source/campaigns/wealth/campaign4/00_Setup.sas": {
+    "sha256": "97fd2874f657e26cf10db4ec55532c6008dd1e058075a776906b1dc2d63f1dc2",
+    "stamp": 1750000000
+  },
+  "source/campaigns/wealth/campaign4/01_Customer.sas": {
+    "sha256": "32ba2979b5705fca9b375c60ced97af12a105c5e4a99d19639064a59a1e37bb7",
+    "stamp": 1750000000
+  },
+  "source/campaigns/wealth/campaign4/02_Measure.sas": {
+    "sha256": "463419adba5069ca0917b24db82ec1821bcf90a5b69e466cdeb84bd266a683fa",
+    "stamp": 1750000000
+  },
+  "source/campaigns/wealth/campaign4/03_Signal.sas": {
+    "sha256": "51281a40e017ca4c0b38191b6bd6c655cfdcaae50bf098e708d943c61d32cc43",
+    "stamp": 1750000000
+  },
+  "source/campaigns/wealth/campaign4/04_Base.sas": {
+    "sha256": "ba444ac3b66f136e8a36cec764431c6e69ec5caefdb296b29ec5afb51b0972a9",
+    "stamp": 1750000000
+  },
+  "source/campaigns/wealth/campaign4/05_Hygiene.sas": {
+    "sha256": "d12e50cde8f39355c3dca0088cc2dec3f8b06ef715817e311fbc374f158ae861",
+    "stamp": 1750000000
+  },
+  "source/campaigns/wealth/campaign4/06_Precount.sas": {
+    "sha256": "f3b8f640f7dc2bcfcc4666a5fa3e6fced1fa283503d368c26482ef53824ba8f8",
+    "stamp": 1750000000
+  },
+  "source/campaigns/wealth/campaign4/07_QC.sas": {
+    "sha256": "c4bee47040b3724739896c9b072d4be7f8972c35ba23c7dedd3e5722f659e72d",
+    "stamp": 1750000000
+  },
+  "source/campaigns/wealth/campaign4/08_Email.sas": {
+    "sha256": "6dca569a363021f8918df1809e5e52e560215f0dc2677197abef888c91a471ef",
+    "stamp": 1750000000
+  },
+  "source/campaigns/wealth/campaign4/09_SMS.sas": {
+    "sha256": "347e991a44a3b323ee8af7ceeba1d4188f6f314878590b126de8d2e9328109fd",
+    "stamp": 1750000000
+  },
+  "source/campaigns/wealth/campaign4/10_Channel_Archive.sas": {
+    "sha256": "f799bdce927514ddab724132682e6f5c2f0f7b527c34e05ab08a9e2d461b55c1",
+    "stamp": 1750000000
+  },
+  "source/campaigns/wealth/campaign4/11_Channel_Roundtrip.sas": {
+    "sha256": "f427483d15ba70e68603f21f121a0debea74cf0a1b5a20a2e9ca2b9c5a9290ec",
+    "stamp": 1750000000
+  },
+  "source/common/libname/formats.sas": {
+    "sha256": "6b997f8e897340e09adfa6964f49ea18ae87964c9eee8b49a6f0ec0bff0582b9",
+    "stamp": 1750000000
+  },
+  "source/common/libname/retail.sas": {
+    "sha256": "e016052abdb6aac7d819e065a26e401c145bf3fd3b36997e1d23ecd715017f7d",
+    "stamp": 1750000000
+  },
+  "source/common/macros/audience.sas": {
+    "sha256": "b1a7d8c29c7f6c37f5b633543561d2d3b7a005c3f3fdeb6d0d815ae770dcce9c",
+    "stamp": 1750000000
+  },
+  "source/common/macros/dynamic.sas": {
+    "sha256": "d11a788dfbb148c845b783504a00cd8e96fecfe206721900f2bc5fe0851688a3",
+    "stamp": 1750000000
+  },
+  "source/logs/deposit/campaign1/2026-10-31/02_Measure_v2.log": {
+    "sha256": "304a4130ebbf8ef8d8b336c868662226bb6337e51599d066a17ffb16d77dc88b",
+    "stamp": 1790000000
+  },
+  "source/logs/deposit/campaign1/2026-11-30/02_Measure.log": {
+    "sha256": "47b009ff5ef608d3f832ebf09f2e6ce4a989bbf02aea69ea3629101e9530e17d",
+    "stamp": 1800000000
+  },
+  "source/logs/deposit/campaign1/2026-11-30/02_Measure_v2.log": {
+    "sha256": "94a6b9d6d43e5326e9d538b348a38516151d33aae3b79f4577bb582c49aef810",
+    "stamp": 1800000300
+  },
+  "source/logs/deposit/campaign2/2026-10-31/02_Measure.log": {
+    "sha256": "022a3c91cd479e2423201c584182af479632bc2c47037906ce51f4002976f33c",
+    "stamp": 1800000000
+  },
+  "source/logs/deposit/campaign2/2026-11-30/02_Measure.log": {
+    "sha256": "022a3c91cd479e2423201c584182af479632bc2c47037906ce51f4002976f33c",
+    "stamp": 1800000000
+  },
+  "source/logs/wealth/campaign4/2026-11-30/02_Measure.log": {
+    "sha256": "0c680eaef68c8349e92508f20fbd8a074b33c423e1e8883aac51a3aceac4c2c9",
+    "stamp": 1800000000
+  },
+  "metadata/campaign_base/deposit/campaign1/columns.csv": {
+    "sha256": "de81266ebd45369318e2c0a9cce3a691775b9014d635b398b112b0413f5b004a",
+    "stamp": 1750000000
+  },
+  "metadata/campaign_base/deposit/campaign2/columns.csv": {
+    "sha256": "de81266ebd45369318e2c0a9cce3a691775b9014d635b398b112b0413f5b004a",
+    "stamp": 1750000000
+  },
+  "metadata/campaign_base/wealth/campaign3/columns.csv": {
+    "sha256": "de81266ebd45369318e2c0a9cce3a691775b9014d635b398b112b0413f5b004a",
+    "stamp": 1750000000
+  },
+  "metadata/campaign_base/wealth/campaign4/columns.csv": {
+    "sha256": "de81266ebd45369318e2c0a9cce3a691775b9014d635b398b112b0413f5b004a",
+    "stamp": 1750000000
+  },
+  "metadata/source_tables/retail.csv": {
+    "sha256": "d6e2e40250e1b83fe2b7894bdb00673c51f9a84df19d3701c9fe9917d77c5399",
+    "stamp": 1750000000
+  }
+}

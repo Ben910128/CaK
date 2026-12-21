@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'">
+<title>__TITLE__ · CaK</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6fa;color:#1c2741;font:14px/1.6 "Segoe UI","Microsoft YaHei",sans-serif}header{background:#202649;color:white;padding:24px max(4vw,20px) 25px}main{width:92%;margin:20px auto 45px;max-width:1450px}small{display:block;color:#687694;font-size:12px;overflow-wrap:anywhere}strong{font:600 12px monospace;color:#b3c3ff;letter-spacing:2px}h1,h2,h3,p{margin:5px 0}h1{font-size:clamp(22px,3vw,32px)}header p{color:#dce3ff}section,aside,details{border:1px solid #dae0ec;background:white;border-radius:12px}details{padding:12px 18px;margin-bottom:16px}summary{cursor:pointer;font-weight:600}article{display:grid;grid-template-columns:min(31%,340px) minmax(0,1fr);gap:16px}aside{padding:14px;position:sticky;top:12px;align-self:start}nav{overflow:auto;max-height:72vh}button,input{display:block;border:1px solid transparent;width:100%;padding:11px;font:inherit;background:white;color:inherit;text-align:left;border-radius:7px;overflow-wrap:anywhere}button{cursor:pointer}input{border-color:#d1d9e8;margin-bottom:10px}button:hover,button.active{background:#eeedff;color:#483cc4}button.active{border-color:#ccc8fc}a{color:#493fc6;display:inline-block;text-decoration:none;font-size:13px;padding:4px 8px;margin:5px 6px 2px 0;background:#f1f1ff;border-radius:5px;overflow-wrap:anywhere}a:hover{text-decoration:underline}section{padding:23px;overflow-wrap:anywhere}h3{font-size:14px;margin-top:22px;padding-top:12px;border-top:1px solid #e3e7f1}pre{font:13px/1.75 Consolas,"Microsoft YaHei",monospace;white-space:pre-wrap;margin:4px 0;color:#344463}.code{background:#202649;color:#eff5ff;padding:15px;border-radius:8px}em{float:right;font-style:normal;color:#ffdea2;font-size:13px}@media(max-width:720px){article{display:block}aside{position:static;margin-bottom:15px}nav{max-height:210px}em{float:none;display:block}section{padding:16px}}
+</style>
+<header><em id="state"></em><strong>CODE AS KNOWLEDGE　/　09</strong><h1>__TITLE__</h1><p id="stats"></p></header>
+<main><details><summary>交付清单与审核记录</summary><div id="files"></div></details>
+<article><aside><input id="query" type="search" placeholder="搜索名称、来源或代码" aria-label="搜索交付内容"><nav></nav></aside><section></section></article></main>
+<script type="application/json" id="data">__DATA__</script>
+<script>
+const $=s=>document.querySelector(s),d=JSON.parse($('#data').textContent),info=d.delivery
+$('#state').textContent=(d.mode==='draft'?'草稿预览':'已发布基线')+' · SAS 未运行'
+$('#stats').textContent=Object.keys(d.campaigns).length+' 个 Campaign　/　'+info.kept+' 次属性使用　/　'+d.templates+' 个模板　/　'+d.instances+' 个实例　/　'+info.linked+' 项已确认映射'
+function add(parent,type,text){const el=document.createElement(type);el.textContent=text;parent.append(el);return el}
+function link(parent,path){const a=add(parent,'a',path.endsWith('/lineage.html')?'字段血缘与代码':path.split('/').pop());a.href='./'+path.split('/').map(encodeURIComponent).join('/')}
+d.files.forEach(k=>link($('#files'),k))
+add($('#files'),'small',d.created+' · '+info.snapshot.slice(0,12)+' · '+info.gaps+' 项分析提示 · '+info.conflicts+' 对候选冲突 · '+Object.keys(d.excluded).length+' 个 Campaign 未纳入')
+for(const [k,v] of Object.entries(d.excluded))add($('#files'),'small',k+' · '+v)
+function list(){
+ const q=$('#query').value.toLowerCase().trim(),nav=$('nav'),pane=$('section')
+ nav.replaceChildren();pane.textContent='当前范围没有符合条件的记录。'
+ for(const item of d.cards.filter(v=>JSON.stringify(v).toLowerCase().includes(q))){
+  const b=add(nav,'button','');add(b,'b',item.title);add(b,'small',item.sub)
+  b.onclick=()=>{
+   nav.querySelector('.active')?.classList.remove('active');b.classList.add('active')
+   pane.replaceChildren();add(pane,'h2',item.title);add(pane,'p',item.sub);add(pane,'small',item.meta)
+   const bar=add(pane,'div','')
+   for(const g of item.graphs||[]){const link=add(bar,'a','字段血缘 · '+g.campaign);link.href='./'+g.path.split('/').map(encodeURIComponent).join('/')+'#field='+encodeURIComponent(g.field)}
+   item.links.forEach(k=>link(bar,k.startsWith('/')?k.slice(1):item.root+k))
+   for(const [title,value] of item.sections){add(pane,'h3',title);const el=add(pane,'pre',value);if(title==='SAS 代码块')el.className='code'}
+   if(pane.getBoundingClientRect().top<0)pane.scrollIntoView()
+  }
+ }
+ nav.firstChild?.click()
+}
+$('#query').oninput=list;list()
+</script></html>

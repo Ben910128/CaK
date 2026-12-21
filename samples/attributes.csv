@@ -1,0 +1,8 @@
+attr_code,name_cn,grain,status,phys_table,phys_column,metric,agg,window,currency,biz_definition,tech_logic
+LAB_C001,客户所在地区,Customer,ONLINE,DW.CUSTOMER,REGION_CODE,REGION,,,,客户当前所在的地区,
+LAB_C002,客户分群,Customer,ONLINE,DW.CUSTOMER,SEGMENT_ID,SEGMENT,,,,客户所属的业务分群,
+LAB_C003,客户当前状态,Customer,ONLINE,ODS.CUSTOMER_202611,STATUS,STATUS,,,,源系统记录状态,
+LAB_T030,30天到期定存本金合计（万元）,Customer,ONLINE,MART.DEPOSIT,TERM_DUE_30,METRIC_WAN,SUM,30,CNY,按客户合计当日至当日加30天到期的有效人民币定存本金后折算为万元,SUM(ODS.TERM_CONTRACT.PRINCIPAL)/10000
+LAB_T060,60天到期定存本金合计（万元）,Customer,ONLINE,MART.DEPOSIT,TERM_DUE_60,METRIC_WAN,SUM,60,CNY,同口径60天窗口,SUM(ODS.TERM_CONTRACT.PRINCIPAL)/10000
+LAB_A010,账户余额,Account,ONLINE,ODS.ACCOUNT,BALANCE,BALANCE,,,,原始账户余额,
+LAB_X099,历史客户地区,Customer,OFFLINE,ODS.CUSTOMER_202611,REGION,REGION,,,,旧版地区字段,

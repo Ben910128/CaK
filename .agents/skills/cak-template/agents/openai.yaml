@@ -1,0 +1,4 @@
+interface:
+  display_name: "归纳属性模板"
+  short_description: "核实跨 Campaign 的模板归并、实例参数和不可复用的口径差异"
+  default_prompt: "使用 $cak-template 检查当前任务中 METRIC_WAN 的模板参数和差异。"
