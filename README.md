@@ -13,7 +13,9 @@ CaK 面向一个人在本机审核多个 SAS Campaign。主流程在 Python 和�
 - **构建离线包**　运行 `build.py`，在当前目录生成 `CaK-Windows.zip`。请将真实项目、审核数据库和交付包保存在仓库外。
 - **验证**　用 Python 的 unittest 在 `tests/` 目录中发现并运行测试，再运行 `test_advanced.py` 验证四个 Campaign。静态检查不能替代 SAS 执行验证。
 
-## CaK 2.1 部门分发
+## CaK 2.1.2 部门分发
+
+工作台顶部可查看运行版本与诊断日志。项目初始化页支持全局路径映射。遇到无权读取的 SFTP 文件时，工作台列出跳过的路径，继续处理可读文件。
 
 用 `$cak setup` 增加代码、公共资源和本地日志根目录，随后用 `$cak A1B2C3D4E` 开始。详见 [从 Campaign ID 开始](Guide.md#campaign-id)。
 

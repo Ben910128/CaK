@@ -192,10 +192,12 @@ class Project:
 
         self.hashes = {}
         registry = load(self.root, "registry", {})
+        self.skipped = {entry["campaign"]: entry.get("skipped", [])
+                        for entry in registry.get("campaigns", {}).values()}
+        self.shared_skipped = registry.get("shared_skipped", [])
         self.managed = {entry["campaign"] for entry in registry.get("campaigns", {}).values()}
-        self.cfg["paths"] = {**self.cfg["paths"], **registry.get("paths", {})}
-        for entry in registry.get("campaigns", {}).values():
-            self.cfg["paths"][entry["path"] + "/"] = "campaigns/" + entry["campaign"] + "/"
+        from .paths import configure
+        configure(self, registry)
         for dirname in ("source", "metadata", "proposals"):
             root = self.root / dirname
             for p in sorted(root.rglob("*")):
@@ -204,11 +206,13 @@ class Project:
                 key = p.relative_to(root).as_posix()
                 ext = p.suffix.lower()
                 if dirname == "source":
+                    if registry.get("files", {}).get(key, {}).get("unavailable"):
+                        continue
                     if key.startswith("logs/") or (key.startswith("campaigns/") and ext == ".log"):
                         if ext not in (".log", ".txt"):
                             continue
                     elif ext not in (".sas", ".inc") or not key.startswith(
-                        ("campaigns/",) + SHARED
+                        ("campaigns/",) + self.shared
                     ):
                         continue
                 elif ext != (".csv" if dirname == "metadata" else ".json"):

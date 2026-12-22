@@ -228,8 +228,9 @@ class Intake(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "DIRECTORY_MISSING"):
             self.action("connection", settings=form)
         with patch.object(self.remote, "lstat", side_effect=PermissionError()):
-            with self.assertRaisesRegex(ValueError, "DIRECTORY_DENIED"):
-                self.action("connection", settings=form)
+            result = self.action("connection", settings=form)
+            self.assertEqual(result["checked"], 0)
+            self.assertEqual(result["skipped"], ["/missing/"])
 
     def test_id_disambiguation_and_binding(self):
         put(self.remote.file("/wealth/A1B2C3D4E copy/foreign.sas"), "")
@@ -438,6 +439,176 @@ class Intake(unittest.TestCase):
         review = next(s for s in self.inspect()["schema"] if s["table"] == "WRK.BASE")
         self.assertEqual(review["inferred"], ["X"])
         self.assertEqual(review["onlyCode"], [])
+
+    def test_denied_file_and_folder_keep_snapshot_but_exclude_stale_content(self):
+        put(self.folder / "private/03.sas", "data wrk.extra; run;")
+        self.sync()
+        blocked = "/retail/a1B2c3D4e 活动/private"
+        denied = "/retail/a1B2c3D4e 活动/02_clean.sas"
+
+        def listdir(client, path):
+            if path in (blocked, "/wealth"):
+                raise PermissionError()
+            return Remote.listdir_attr(client, path)
+
+        def read_file(client, path, mode):
+            if path in (denied, "/shared/env.inc"):
+                raise PermissionError()
+            return Remote.open(client, path, mode)
+
+        with (
+            patch.object(
+                self.remote,
+                "listdir_attr",
+                side_effect=lambda p: listdir(self.remote, p),
+            ),
+            patch.object(
+                self.remote,
+                "open",
+                side_effect=lambda p, m: read_file(self.remote, p, m),
+            ),
+        ):
+            result = self.action("sync", force=True)
+        self.assertCountEqual(
+            result["skipped"], [denied, blocked + "/", "/shared/env.inc", "/wealth/"]
+        )
+        self.assertEqual(result["retired"], 0)
+        self.assertEqual(result["task"]["task"], "A1B2C3D4E")
+        self.assertTrue(
+            (self.root / "source/campaigns/A1B2C3D4E/02_clean.sas").is_file()
+        )
+        self.assertTrue(
+            (self.root / "source/campaigns/A1B2C3D4E/private/03.sas").is_file()
+        )
+        self.assertEqual(len(self.inspect()["files"]), 1)
+        self.assertFalse(self.inspect()["result"]["includes"][0]["resolved"])
+        self.remote.reads.clear()
+        restored = self.sync()
+        self.assertFalse(restored["skipped"])
+        self.assertIn(denied, self.remote.reads)
+        self.assertEqual(len(self.inspect()["files"]), 3)
+
+    def test_all_permissions_denied_preserves_previous_snapshot(self):
+        self.sync()
+        before = intake.load(self.root, "registry", {})
+        with patch.object(self.remote, "open", side_effect=PermissionError()):
+            result = self.action("sync", force=True)
+        self.assertTrue(result["noScripts"])
+        self.assertNotIn("task", result)
+        self.assertEqual(before, intake.load(self.root, "registry", {}))
+        with patch.object(self.remote, "listdir_attr", side_effect=PermissionError()):
+            self.assertEqual(self.action("lookup")["skipped"], ["/retail/", "/wealth/"])
+        self.assertEqual(len(self.inspect()["files"]), 2)
+
+    def test_denied_metadata_is_not_imported(self):
+        self.sync()
+        req = self.action("prepare")
+        with patch.object(self.remote, "lstat", side_effect=PermissionError()):
+            self.assertEqual(self.action("fetch")["skipped"], [req["path"]])
+        self.assertFalse((self.root / ".cak/dictionary.json").exists())
+
+    def test_global_path_rules_nested_macros_and_overrides(self):
+        src = self.root / "source"
+        original = '%let old=/legacy/lib;\n%include "&old./sub/program.sas";\n%joiner;\n%standalone;'
+        for c in ["C1", "C2"]:
+            put(src / f"campaigns/{c}/run.sas", original)
+        put(
+            src / "team/macros/program.sas", '%include "/legacy/lib/shared/helper.inc";'
+        )
+        put(
+            src / "team/shared/helper.inc",
+            "%macro joiner;data wrk.base; set ods.a;run;%mend;",
+        )
+        put(
+            src / "team/macros/plain.sas",
+            "%macro standalone;data out.final;set wrk.base;run;%mend;",
+        )
+        put(src / "macros/old.sas", "%macro standalone;data out.old;run;%mend;")
+        put(src / "includes/override.sas", "%let test=1;")
+        old = self.inspect("C1")
+        rows = [
+            dict(original="/legacy/lib", target="source/team"),
+            dict(original="/legacy/lib/sub/", target="team/macros/"),
+        ]
+        revision = self.action("mappings")["revision"]
+        preview = self.action(
+            "previewMapping", sample="/legacy/lib/sub/program.sas", rows=rows
+        )
+        self.assertEqual(preview["target"], "team/macros/program.sas")
+        self.assertTrue(preview["exists"])
+        self.assertIsNone(
+            self.action("previewMapping", sample="/legacy/library/test.sas", rows=rows)[
+                "target"
+            ]
+        )
+        saved = self.action("saveMappings", revision=revision, rows=rows)
+        for c in ("C1", "C2"):
+            x = self.inspect(c)
+            self.assertNotEqual(x["ticket"], old["ticket"])
+            self.assertEqual(
+                [i["resolved"] for i in x["result"]["includes"]],
+                ["team/macros/program.sas", "team/shared/helper.inc"],
+            )
+            self.assertTrue(all(i["definition"] for i in x["result"]["invocations"]))
+            self.assertIn("team/macros/plain.sas", x["result"]["resources"])
+            self.assertEqual((src / f"campaigns/{c}/run.sas").read_text(), original)
+        with self.assertRaises(ValueError):
+            self.action("saveMappings", revision=revision, rows=[])
+        a = Agent(self.root)
+        try:
+            d = a.draft("C1")
+            d["resources"]["/legacy/lib/sub/program.sas"] = "includes/override.sas"
+            self.assertEqual(
+                a.inspect("C1", d)["result"]["includes"][0]["resolved"],
+                "includes/override.sas",
+            )
+        finally:
+            a.close()
+        self.action("saveMappings", revision=saved["revision"], rows=[])
+        self.assertIsNone(self.inspect("C1")["result"]["includes"][0]["resolved"])
+
+    def test_path_mapping_limits(self):
+        rev = self.action("mappings")["revision"]
+        for bad in [
+            "",
+            "/etc",
+            "source/../secret",
+            "source/logs",
+            "campaigns/a",
+            "C:\\secret",
+        ]:
+            with self.assertRaises(ValueError):
+                self.action(
+                    "saveMappings",
+                    revision=rev,
+                    rows=[dict(original="/old/", target=bad)],
+                )
+        with self.assertRaises(ValueError):
+            self.action(
+                "saveMappings",
+                revision=rev,
+                rows=[dict(original=v, target="macros") for v in ("/LIB", "/lib/")],
+            )
+
+    def test_log_is_bounded_and_redacted(self):
+        from cak import diagnostics as log
+
+        req = dict(
+            action="sync", id="A1B2C3D4E", password="not-for-logs", csv="private data"
+        )
+        with self.assertRaises(ValueError):
+            with log.request_log(self.root, req):
+                raise ValueError("[AUTH_FAILED] not-for-logs")
+        with patch.object(log, "LIMIT", 1), log.request_log(self.root, req) as event:
+            log.summary(event, dict(skipped=["confidential.sas"], changed=3))
+        recent = log.recent(self.root)
+        self.assertEqual(len(recent["events"]), 2)
+        self.assertEqual(recent["events"][0]["level"], "WARN")
+        self.assertEqual(recent["events"][0]["skipped"], 1)
+        self.assertEqual(recent["events"][1]["code"], "AUTH_FAILED")
+        self.assertIn("test_intake.py", recent["events"][1]["trace"])
+        for value in ("not-for-logs", "confidential.sas", "private data"):
+            self.assertNotIn(value, json.dumps(recent))
 
     def test_date_scope(self):
         for table in ("ODS.TRX_202612", "ODS.TRX20261201"):

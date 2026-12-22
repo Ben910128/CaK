@@ -14,6 +14,7 @@ from urllib.parse import quote
 
 import harness as h
 from cak.intake import identifier
+from cak.diagnostics import request_log, summary
 from cak.project import DEFAULT, encode
 from cak.workflow import project_action
 
@@ -22,7 +23,16 @@ from cak.web import create as create_web
 HOME = Path(__file__).resolve().parent
 VERSION = h.load(HOME / "version.json")
 MARKER = "project.json"
-ACTIONS = ("analyze", "status", "resume", "deliver", "list", "trace", "benchmark", "ground-truth")
+ACTIONS = (
+    "analyze",
+    "status",
+    "resume",
+    "deliver",
+    "list",
+    "trace",
+    "benchmark",
+    "ground-truth",
+)
 
 
 def project_root(explicit):
@@ -71,7 +81,9 @@ def read_project(root):
     check_layout(root)
     marker = root / MARKER
     if not marker.is_file():
-        raise ValueError("请在业务项目根目录先运行 init，或用 --project 指定已初始化的项目")
+        raise ValueError(
+            "请在业务项目根目录先运行 init，或用 --project 指定已初始化的项目"
+        )
     meta = h.load(marker)
     if (
         not isinstance(meta, dict)
@@ -110,7 +122,9 @@ def initialize(root, args):
             raise ValueError("项目已初始化，保留现有配置")
         return meta
     store = root / ".cak-tasks"
-    if (store.exists() and any(store.iterdir())) or (root / "delivery" / "CaK.html").exists():
+    if (store.exists() and any(store.iterdir())) or (
+        root / "delivery" / "CaK.html"
+    ).exists():
         raise ValueError("检测到已有任务或交付目录，请核对项目位置")
     if (
         args.sample
@@ -136,10 +150,17 @@ def initialize(root, args):
             h.write(path, (HOME / "advanced" / rel).read_bytes())
             os.utime(path, (info["stamp"], info["stamp"]))
     if not config.exists():
-        cfg = dict(DEFAULT, project_id=args.name or root.name, campaign_depth=args.depth or 1)
+        cfg = dict(
+            DEFAULT, project_id=args.name or root.name, campaign_depth=args.depth or 1
+        )
         cfg["paths"] = {**cfg["paths"], "/shared/common/": "common/"}
         h.write(config, cfg)
-    for rel in ("source/common/macros", "source/common/libname", "delivery", ".cak-tasks"):
+    for rel in (
+        "source/common/macros",
+        "source/common/libname",
+        "delivery",
+        ".cak-tasks",
+    ):
         inside(root, rel).mkdir(parents=True, exist_ok=True)
     agent = h.Agent(root)
     try:
@@ -181,7 +202,11 @@ def web_server(root, meta):
     class ProjectHandler(base):
         def do_GET(self):
             if self.path == "/cak-session" and self.allowed():
-                return self.reply(200, workspace_key(root, meta), "text/plain")
+                return self.reply(
+                    200,
+                    workspace_key(root, meta) + " " + VERSION["version"],
+                    "text/plain",
+                )
             return super().do_GET()
 
         def reply(self, code, data, mime="application/json"):
@@ -207,10 +232,16 @@ def serve(root, meta):
         conn = HTTPConnection("127.0.0.1", meta["port"], timeout=2)
         try:
             conn.request("GET", "/cak-session")
-            if conn.getresponse().read(100).decode("ascii", errors="ignore") == workspace_key(
-                root, meta
-            ):
-                return dict(url=url, active=True)
+            session = (
+                conn.getresponse().read(120).decode("ascii", errors="ignore").split()
+            )
+            if session and session[0] == workspace_key(root, meta):
+                if session[1:] != [VERSION["version"]]:
+                    raise ValueError(
+                        "检测到同一项目的旧版工作台仍在运行，请在原 VS Code 终端停止它，再启动 CaK "
+                        + VERSION["version"]
+                    )
+                return dict(url=url, active=True, version=VERSION["version"])
         except (OSError, ValueError, HTTPException):
             pass
         finally:
@@ -229,7 +260,9 @@ def serve(root, meta):
 
 def index(root, meta):
     rows = []
-    for path in sorted(h.STORE.glob("*/state.json"), key=lambda p: -p.stat().st_mtime_ns):
+    for path in sorted(
+        h.STORE.glob("*/state.json"), key=lambda p: -p.stat().st_mtime_ns
+    ):
         task, s = h.choose(path.parent.name)
         if Path(s["workspace"]) != root:
             raise ValueError("任务与当前项目目录不一致")
@@ -277,7 +310,9 @@ def execute(args):
             return dict(info, delivery=index(root, meta), depth=meta["depth"])
     if args.action in ("campaign", "refresh", "lookup", "prepare", "fetch", "import"):
         x = dict(
-            action={"campaign": "sync", "refresh": "sync"}.get(args.action, args.action),
+            action={"campaign": "sync", "refresh": "sync"}.get(
+                args.action, args.action
+            ),
             campaign=args.campaign,
             id=args.campaign,
             choice=args.choice,
@@ -296,7 +331,9 @@ def execute(args):
             if not args.csv or args.csv.suffix.lower() != ".csv":
                 raise ValueError("请通过 --csv 指定本次采集的 CSV")
             x["csv"] = args.csv.read_text(encoding="utf-8-sig")
-        result = project_action(root, meta, x)
+        with request_log(root, x, "cli") as event:
+            result = project_action(root, meta, x)
+            summary(event, result)
         if "task" in result:
             with h.exclusive(h.STORE):
                 result["delivery"] = index(root, meta)
@@ -319,12 +356,18 @@ def execute(args):
         if any(Path(row["workspace"]) != root for row in rows):
             raise ValueError("任务与当前项目目录不一致")
         return rows
-    if meta["sample"] and args.action in ("benchmark", "ground-truth") and not args.truth:
+    if (
+        meta["sample"]
+        and args.action in ("benchmark", "ground-truth")
+        and not args.truth
+    ):
         status = h.run(argparse.Namespace(**{**vars(args), "action": "status"}))
         if status["stale"] or "dag" not in status["completed"]:
             raise ValueError("请先恢复任务并完成 DAG")
         folder, state = h.choose(args.task)
-        c = args.campaign or (state["campaigns"][0] if len(state["campaigns"]) == 1 else None)
+        c = args.campaign or (
+            state["campaigns"][0] if len(state["campaigns"]) == 1 else None
+        )
         if c != "deposit/campaign1" or c not in state["campaigns"]:
             raise ValueError("内置示例仅支持 deposit/campaign1")
         x = h.cached(folder, state, "dag", "_analysis.json")[c]
@@ -386,7 +429,9 @@ def main():
         and not args.campaign
     ):
         parser.error("请提供 Campaign ID")
-    if args.action != "init" and any([args.sample, args.depth, args.name, args.port is not None]):
+    if args.action != "init" and any(
+        [args.sample, args.depth, args.name, args.port is not None]
+    ):
         parser.error("示例、层级、名称与端口只适用于 init")
     if args.campaign and args.action not in (
         "analyze",

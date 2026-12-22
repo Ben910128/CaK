@@ -28,7 +28,7 @@
 1. 在 VS Code 选择 **File → Open Folder**，打开程序目录。如果只看到另一个同名文件夹，再进入一层。
 2. 按 `Ctrl+Shift+P`，运行 **Python: Select Interpreter**，选择 Python 3.9 或以上的解释器。
 3. 打开 `install.py`，点击编辑器右上角的 **Run Python File**。也可以右键选择 **Run Python → Run Python File in Terminal**。无需手动输入终端命令。
-4. 查看输出。成功时会显示 `version`、`engine`、`launcher` 和 `integrations`。2.1.1 首次安装显示 `"verified": false` 是正常的。这个字段表示本次是否使用了单独的 `--check` 校验模式。
+4. 查看输出。成功时会显示 `version`、`engine`、`launcher` 和 `integrations`。2.1.2 首次安装显示 `"verified": false` 是正常的。这个字段表示本次是否使用了单独的 `--check` 校验模式。
 5. 按 `Ctrl+Shift+P`，执行 **Developer: Reload Window**。随后用 **File → Open Folder** 切换到刚才准备的空示例目录，新建对话。
 
 可以在 Windows 文件资源管理器的地址栏输入 `%USERPROFILE%\.cak`。安装后应看到 `launch.py`、`installed.json` 和 `releases` 目录。
@@ -91,6 +91,27 @@ SFTP 只使用账号和密码登录，无需个人 SSH 密钥。密码按次输�
 | 公共 Macro | shared_macro | `/team/common/macros` |
 | Include / Libname | shared_lib | `/team/common/libname` |
 | 本地同步日志 | sharepoint | `D:\SharePoint\Campaign Logs` |
+
+### 工作台诊断与升级
+
+工作台顶部显示当前服务版本。升级到 2.1.2 后，如果启动时发现相同项目仍在运行旧服务，请先保存草稿，在原 VS Code 终端停止旧进程，再启动 `$cak setup` 并刷新页面。
+
+打开 **诊断日志**，可按页面报错中的诊断编号、操作名、Campaign ID 或错误码搜索最近 300 条事件。点击「下载日志」导出这批记录。项目内的 `.cak/workbench.jsonl` 按 1 MiB 滚动，保留一份旧日志 `.cak/workbench.1.jsonl`。时间为 UTC。记录包括版本、耗时、异常类型或错误码、调用位置和处理数量。日志不保存密码、请求正文、SAS 源码或采集 CSV。记录可含 Campaign ID，分享前请检查。
+
+### 全局路径映射
+
+在 **项目初始化 → 全局路径映射** 增加一条规则。可以在未配置 SFTP 的项目中使用。比如把 `/legacy/macros/` 映射到 `source/common/macros/team/`，则 `%include "/legacy/macros/qc/run.sas";` 会从 `source/common/macros/team/qc/run.sas` 读取。文件需要先同步或放到项目中。
+
+- 目标使用项目 `source` 下的公共目录，不允许上级路径、符号链接、Campaign 目录或日志目录。
+- 输入一个实际源文件路径，点「检查路径」预览目录替换。保存后重扫项目，所有 Campaign 共用新规则。规则保存在 `.cak/mappings.json`。
+- 分析先解析宏变量。单文件手工绑定优先，随后匹配最长目录前缀。同一前缀优先采用手工映射。嵌套 Include 也使用这些规则。未显式引入的宏优先在映射目录中查找，多个同名宏仍需核实。
+- 规则只改变分析时的资源定位，不改写原 SAS、业务数据路径或已发布基线。变更后请复核草稿。
+
+### 同步时的权限提示
+
+无权读取的远端文件和子目录会跳过，工作台列出路径。目录末尾有 `/` 时代表整个目录无法列出。同步后，可在项目初始化页或执行 DAG 页的「跳过」按钮重新打开清单。已缓存但本次被拒绝的文件保留在磁盘，成功同步后的扫描会排除这些文件，权限恢复后重新读取。
+
+增量同步不会重新打开所有未变化的文件。若服务器权限发生变化，请勾选「重新读取所有文件」。当没有可读 SAS 脚本时保留上一份快照，不启动新分析。认证和网络故障仍会报错。Metadata 结果无读取权限时可改用本地 CSV。
 
 ### 同步、审核和采集
 

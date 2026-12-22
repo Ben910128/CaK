@@ -18,7 +18,7 @@ from cak.agent import Agent
 from cak.baseline import read, verify
 from cak.knowledge import discover_rows, group_rows, library, match_rows
 from cak.lineage import trace
-from cak.project import SHARED, digest, encode, now
+from cak.project import digest, encode, now
 
 from cak.delivery import TITLES, freeze, package_snapshot
 
@@ -133,7 +133,7 @@ def identity(a, state):
         elif released[c]["scan"] != a.p.scanid:
             wait[c] = "当前项目输入与发布版本不一致"
     mode = "draft" if wait else "published"
-    macros = [(m["signature"], m["review"]) for m in a.reg.values() if m["path"].startswith(SHARED)]
+    macros = [(m["signature"], m["review"]) for m in a.reg.values() if m["path"].startswith(a.p.shared)]
     base = digest([engine(), a.p.scanid, scope])
     macro = digest([base, macros])
     execution = digest([macro, mode, released, [(c, a.p.get("draft/" + c)) for c in scope]])
@@ -327,7 +327,7 @@ def execute(a, root, s, stage, folder):
             f"{sum(i['logs'] for i in selected)} 份日志"
         )
     elif stage == "macro":
-        public = [m for m in a.list()["macros"] if m["path"].startswith(SHARED)]
+        public = [m for m in a.list()["macros"] if m["path"].startswith(a.p.shared)]
         put("macros.json", public)
         summary = f"{len(public)} 个公共宏 · {sum(not i['review'] for i in public)} 个尚未审核"
     elif stage == "dag":

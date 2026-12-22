@@ -4,7 +4,7 @@ from .metadata import review as schema_review
 from .analyze import analyze
 from .baseline import package, read, validate, verify
 from .lineage import lineage
-from .project import SHARED, Project, decode, digest, now
+from .project import Project, decode, digest, now
 from .sas import hidden, registry
 
 
@@ -29,6 +29,8 @@ class Agent:
             root=str(p.root),
             warnings=p.warnings,
             history=p.history(),
+            skipped=p.skipped,
+            sharedSkipped=p.shared_skipped,
             campaigns=[
                 dict(
                     name=c,
@@ -135,7 +137,7 @@ class Agent:
             preview=digest(res),
             report=report,
             versions=p.get("versions/" + c, []),
-            resources=[k for k in p.files if k.startswith(SHARED + ("campaigns/" + c + "/",))],
+            resources=[k for k in p.files if k.startswith(p.shared + ("campaigns/" + c + "/",))],
             result=res,
             schema=schema_review(p,c,res,report),
         )

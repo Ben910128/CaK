@@ -3,7 +3,8 @@
 import re
 from pathlib import PurePosixPath
 
-from .project import SHARED, digest
+from .project import digest
+from .paths import resolve as resolve_resource
 from .sas import SECRET, VAR, calls, comment_type, events, hidden, mask, table_events
 
 
@@ -209,11 +210,9 @@ class Session:
         if lookup in self.d["resources"]:
             choices = [self.d["resources"][lookup]]
         else:
-            for old, new in sorted(self.p.cfg["paths"].items(), key=lambda t: -len(t[0])):
-                old = old.replace("\\", "/").rstrip("/") + "/"
-                if lookup.startswith(old.casefold()):
-                    choices = [new.strip("/") + "/" + key[len(old) :]]
-                    break
+            mapped = resolve_resource(self.p.cfg["paths"],key)
+            if mapped:
+                choices = [mapped]
             if not choices:
                 choices = [
                     str(PurePosixPath(self.path).parent / key),
@@ -223,7 +222,7 @@ class Session:
                     "common/libname/" + key,
                     "common/macros/" + key,
                 ]
-        allowed = ("campaigns/" + self.c + "/",) + SHARED
+        allowed = ("campaigns/" + self.c + "/",) + self.p.shared
         for t in choices:
             cand = [
                 x for x in self.p.files if x.startswith(allowed) and x.casefold() == t.casefold()
@@ -249,7 +248,10 @@ class Session:
                 if x["name"] == name
                 and any(x["path"].startswith(s) for s in self.p.cfg["macro_search"])
             ]
-            if len(eligible) == 1:
+            mapped = [item for item in eligible if item["path"].startswith(self.p.mapped_roots)]
+            if len(mapped) == 1:
+                d = mapped[0]
+            elif len(eligible) == 1:
                 d = eligible[0]
         inv = dict(
             id="I" + str(len(self.invocations) + 1),

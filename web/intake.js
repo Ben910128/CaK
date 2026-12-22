@@ -7,6 +7,65 @@ function takePassword(){
  p.value=''
  return value
 }
+function skippedFor(c){
+ return [...new Set([...(project?.skipped?.[c]||[]),...(project?.sharedSkipped||[])])]
+}
+function skippedList(paths){
+ if(!paths?.length)return ''
+ return `<div class="notice warn skips"><b>权限不足，已跳过 ${paths.length} 项</b>
+ <ul>${paths.map(p=>`<li><code>${esc(p)}</code></li>`).join('')}</ul></div>`
+}
+function mappingRow(r={}){
+ return `<div class="rootRow mappingRow"><input aria-label="SAS 原目录" placeholder="/legacy/macros/" value="${esc(r.original)}">
+ <span>→</span><input aria-label="项目公共目录" placeholder="source/common/macros/team/" value="${r.target?'source/'+esc(r.target):''}">
+ ${intakeButton('dropPath','移除')}</div>`
+}
+function mappingRows(){
+ return [...document.querySelectorAll('.mappingRow')].map(el=>({original:el.children[0].value.trim(),target:el.children[2].value.trim()})).filter(r=>r.original||r.target)
+}
+function mappingView(data){
+ modal('全局路径映射 · 当前项目',`<section class="intake">
+ <p>将 SAS 里引用的目录统一指向项目 source 下的公共目录。保留子目录和文件名，适用于所有 Campaign。单文件绑定优先，其次取最长的目录前缀。</p>
+ <p class="path">${esc(project.root)}/source/</p>
+ <details><summary>查看默认和同步目录映射</summary>
+ ${grid(['来源目录','项目目录'],Object.entries(data.automatic||{}).map(([old,target])=>row([esc(old),esc('source/'+target)])))}</details>
+ <h3>原目录 → 项目目标目录</h3>
+ <div id="pathList">${(data.rows.length?data.rows:[{}]).map(mappingRow).join('')}</div>
+ ${intakeButton('addPath','＋ 增加映射')}
+ <h3>预览映射</h3>
+ <div class="intakeLine"><label>输入已解析的原始 SAS 文件路径<input id="testPath" placeholder="/legacy/macros/report/run.sas"></label>
+ ${intakeButton('testPath','检查路径')}</div>
+ <p id="pathResult" role="status"></p>
+ <small>保存后重新扫描并更新草稿分析，原始 SAS 与已发布基线保持不变。</small></section>`,
+ intakeButton('savePaths','保存并重新扫描','main',data.revision),true)
+}
+function diagnosticView(data){
+ const items=data.events
+ const rows=items.map(event=>{
+ const {time,version,action,level,id,ms,code,trace,channel,campaign,...stats}=event
+ const detail=Object.entries(stats).map(([k,v])=>k+'='+v).join(' ')
+ return row([esc(time),pill(level,level==='INFO'?'ok':'warn'),esc(channel+' · '+action),esc(campaign),esc(ms)+' ms',
+  '<b>'+esc(code)+'</b> '+esc(detail)+'<br><small>'+esc(trace)+'</small>',esc(id)+'<br><small>v'+esc(version)+'</small>'])
+ })
+ modal('诊断日志 · CaK '+data.version,`<section class="intake diagnostics">
+ <p class="path">${esc(data.path)}</p><p>最近 300 条记录，时间为 UTC。日志不包含密码、请求正文或 SAS 内容。</p>
+ <input id="logFilter" type="search" placeholder="搜索编号、操作、错误码或 Campaign ID">
+ ${grid(['时间','级别','操作','Campaign','耗时','结果与调用位置','诊断编号'],rows)}</section>`,
+ intakeButton('diagnostics','刷新')+intakeButton('exportLog','下载日志','main'),true)
+ $('#logFilter').oninput=e=>dialog.querySelectorAll('tbody tr').forEach(el=>el.hidden=!el.textContent.toLowerCase().includes(e.target.value.toLowerCase()))
+ dialog.querySelector('[data-click="intake-exportLog"]').onclick=()=>{
+ const link=document.createElement('a')
+ link.href=URL.createObjectURL(new Blob([JSON.stringify(items,null,2)],{type:'application/json'}))
+ link.download='CaK-diagnostics.json'
+ link.click()
+ setTimeout(()=>URL.revokeObjectURL(link.href),1000)
+ }
+}
+window.addEventListener('error',e=>{
+ const file=(e.filename||'').split('/').pop()
+ api('clientError',{script:file,line:e.lineno}).catch(()=>{})
+})
+window.addEventListener('unhandledrejection',()=>api('clientError').catch(()=>{}))
 function intakeRoot(r={}){
  return `<div class="rootRow">
  <input type="checkbox" aria-label="启用" ${r.enabled!==false?'checked':''}>
@@ -90,6 +149,26 @@ function receiveView(req){
 async function intakeAction(action,id){
  const b=intakeButton
  switch(action){
+ case 'diagnostics':return diagnosticView(await api('diagnostics'))
+ case 'skipped':return modal('同步时跳过的文件和目录 · '+id,skippedList(skippedFor(id)))
+ case 'paths':return mappingView(await api('mappings'))
+ case 'addPath':$('#pathList').insertAdjacentHTML('beforeend',mappingRow());return
+ case 'testPath':{
+ const r=await api('previewMapping',{rows:mappingRows(),sample:$('#testPath').value})
+ $('#pathResult').textContent=r.target?('source/'+r.target+(r.exists?' · 已找到':' · 文件不可用')):'未匹配目录规则'
+ return
+ }
+ case 'savePaths':{
+ if(dirty)throw Error('请先保存当前 DAG 草稿，再更新项目路径')
+ const c=C
+ await api('saveMappings',{revision:id,rows:mappingRows()})
+ dialog.close()
+ project=await api('project')
+ clearSession()
+ if(c)await openCampaign(c,1)
+ else show(1)
+ return notify('已保存全局路径映射并重新扫描')
+ }
  case 'env':return environmentView((await api('env')).settings)
  case 'add':$('#rootList').insertAdjacentHTML('beforeend',intakeRoot());return
  case 'remove':return
@@ -99,7 +178,7 @@ async function intakeAction(action,id){
  notify('正在测试 SFTP 连接…')
  const r=await api('connection',{password,settings:intakeForm()})
  notify('')
- $('#testStatus').textContent='账号登录及 SFTP 通道正常，已检查 '+r.checked+' 个远端目录。请保存设置。'
+ $('#testStatus').innerHTML='账号登录及 SFTP 通道正常，已检查 '+r.checked+' 个远端目录。请保存设置。'+skippedList(r.skipped)
  return
  }
  case 'save':return startView(await api('configure',{settings:intakeForm()}))
@@ -115,13 +194,14 @@ async function intakeAction(action,id){
  notify('正在读取来源，请稍候…')
  const r=await api(action==='lookup'?'lookup':'sync',{id:cid,password:takePassword(),choice:id,force})
  if(r.candidates){
- $('#matches').innerHTML='<p>请选择来源。请重新输入本次密码。</p>'+ (r.candidates.map(m=>b('choice',esc(m.root+' · '+m.path),'link',m.path)).join('<br>')||'没有匹配目录')
+ $('#matches').innerHTML=skippedList(r.skipped)+(r.candidates.length?'<p>请选择来源。请重新输入本次密码。</p>':'')+ (r.candidates.map(m=>b('choice',esc(m.root+' · '+m.path),'link',m.path)).join('<br>')||(r.noScripts?'没有可读的 SAS 脚本，已保留上次快照。':'没有可用的匹配目录'))
  return notify('')
  }
  const target=new URL(r.task.review_url,location.origin)
  handoff.set('task',r.id);handoff.set('review',r.campaign)
  history.replaceState(null,'',target.pathname+target.search)
  await home()
+ if(r.skipped?.length)return modal('同步完成 · 更新 '+r.changed+' 项',skippedList(r.skipped))
  return notify('同步完成 · 更新 '+r.changed+'，未变 '+r.unchanged+'，归档 '+r.retired+'，日志 '+r.logs)
  }
  case 'tree':return folderView()
@@ -145,14 +225,15 @@ async function intakeAction(action,id){
  }else options.password=takePassword()
  notify('正在核对采集结果…')
  const result=await api(action,options),c=C
+ if(result.skipped?.length)return modal('未导入 Metadata',skippedList(result.skipped),intakeButton('receive','选择本地 CSV'))
  project=await api('project');clearSession();dialog.close();await openCampaign(c,3);schemaView()
  return notify('已导入 '+result.tables+' 张表、'+result.columns+' 列'+(result.missing.length?'，缺少 '+result.missing.join('、'):'')+(result.absent.length?'，未返回 '+result.absent.join('、'):''))
  }
  }
 }
 document.addEventListener('click',e=>{
- const btn=e.target.closest('[data-click="intake-remove"]')
- if(btn)btn.closest('.rootRow').remove()
+ const btn=e.target.closest('[data-click="intake-remove"],[data-click="intake-dropPath"]')
+ if(btn){btn.closest('.rootRow').remove();if($('#pathResult'))$('#pathResult').textContent=''}
 })
 document.addEventListener('change',e=>{
  const el=e.target
@@ -165,6 +246,7 @@ document.addEventListener('change',e=>{
 })
 document.addEventListener('input',e=>{
  if($('#testStatus'))$('#testStatus').textContent=''
+ if($('#pathResult'))$('#pathResult').textContent=''
  if(e.target.id==='remoteId')$('#matches').innerHTML=''
  if(e.target.id==='schemaSearch')document.querySelectorAll('.schemaItem').forEach(el=>{el.hidden=!el.textContent.toLowerCase().includes(e.target.value.trim().toLowerCase())})
 })

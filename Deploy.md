@@ -2,7 +2,7 @@
 
 ## 交给同事的三个步骤
 
-1. 解压 `CaK-Windows.zip` 到新的程序目录。在 VS Code 打开其中的 CaK 文件夹，选择 Python 3.9 或更高版本，打开 `install.py`，点击「运行 Python 文件」。看到版本号 2.1.1 和入口路径后即安装完成。安装器不下载依赖，不需要改 PATH。公司需要允许相应的 VS Code 扩展及本机 Python 程序。
+1. 解压 `CaK-Windows.zip` 到新的程序目录。在 VS Code 打开其中的 CaK 文件夹，选择 Python 3.9 或更高版本，打开 `install.py`，点击「运行 Python 文件」。看到版本号 2.1.2 和入口路径后即安装完成。安装器不下载依赖，不需要改 PATH。公司需要允许相应的 VS Code 扩展及本机 Python 程序。
 2. 重新加载 VS Code 窗口，打开一个独立的业务项目文件夹，例如 `D:\Projects\RetailBanking`。新建对话。Codex 输入 `$cak`，Copilot 在 Agent 列表选择 **CaK**。使用个人配置受限时可用下方的 Python 入口。
 3. 在新的空文件夹中试用时，输入「请在当前目录初始化 CaK 内置示例，分析 deposit/campaign1，给我审核链接」。Codex 用户可在句首加 `$cak`。看到项目名和任务号后，浏览器完成审核。在同一个项目的新对话输入「继续任务 任务号」。也可以换用另一种客户端。
 

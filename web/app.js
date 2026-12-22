@@ -16,7 +16,7 @@ async function api(action,params={}){
  const res=await fetch('/api',{method:'POST',headers:{'X-Review':$('meta[name=review]').content,'Content-Type':'application/json'},body:JSON.stringify({action,campaign:C,...params})})
  if(!res.ok&&res.status===403)throw Error('服务已重新启动，请刷新页面')
  const data=await res.json()
- if(data.error)throw Error(data.error)
+ if(data.error)throw Error(data.error+(data.requestId?' · 诊断编号 '+data.requestId:''))
  return data
 }
 const handoff=new URLSearchParams(location.search)
@@ -67,7 +67,9 @@ async function openGround(demo=false){
 function header(){
  const active=X&&stage>1
  const frozen=published&&stage>=4
- return `<header><div class="brand">${logo} CaK · Code as Knowledge</div>
+ return `<header><div class="brand">${logo} CaK · Code as Knowledge ${pill('v'+document.documentElement.dataset.version)}</div>
+ ${B('intake-diagnostics','诊断日志','link')}
+ ${C&&skippedFor(C).length?B('intake-skipped','跳过 '+skippedFor(C).length+' 项','plain',C):''}
  ${document.documentElement.dataset.cak?pill(project.root.split(/[\\/]/).pop(),'ok'):project.root.endsWith('discovery_lab')?pill('属性样例','warn'):project.root.endsWith('advanced')?pill('复杂样例','warn'):project.root.endsWith('example')?pill('隔离示例','warn'):pill('本机工作区','ok')}
  ${X?'<b class="campaignName">'+esc(C)+'</b>':''}
  ${dirty?pill('草稿未保存','warn'):''}
@@ -123,11 +125,12 @@ function show(next){
  app.innerHTML=header()+`<main class="content"><div class="intro"><div class="grow"><h1>${title}</h1>
  <p class="muted">${init?'已扫描 '+project.campaigns.length+' 个 Campaign 和 '+project.macros.length+' 个宏定义。选择 Campaign 后可以切换步骤。':X?esc(C)+' 的执行脚本使用了 '+usedCount+' 个宏定义。点击宏名查看原文、输入输出与审核记录。':'可先审核项目宏库，再回到第一步选择 Campaign。'}</p></div>
  <input type="search" class="queue" placeholder="${init?'搜索 Campaign':'搜索宏名或路径'}">
- ${init&&document.documentElement.dataset.cak?B('intake-env','环境设置')+B('intake-start','按 ID 分析','main'):''}
+ ${init&&document.documentElement.dataset.cak?B('intake-env','环境设置')+B('intake-paths','全局路径映射')+B('intake-start','按 ID 分析','main'):''}
  ${init?B('help','目录说明',''):''}
  ${X?B('stage',init?'审核公共宏 →':'编辑执行 DAG →','main',stage+1):''}</div>
  ${init?'<div class="path">'+esc(project.root)+'</div>':''}
  ${project.warnings.map(x=>'<p class="notice warn">'+esc(x)+'</p>').join('')}
+ ${init?project.campaigns.filter(c=>skippedFor(c.name).length).map(c=>B('intake-skipped',esc(c.name)+' · 跳过 '+skippedFor(c.name).length+' 项','plain',c.name)).join(''):''}
  <div id="queue"></div>
  ${X&&init?inventory():''}
  ${!init&&X?parameters():''}</main>`
@@ -545,7 +548,18 @@ async function act(a,id){
  case 'close':dialog.close();return
  }
 }
-async function safe(fn){if(busy)return;busy=true;try{await fn()}catch(e){notify(e.message)}finally{busy=false}}
+async function safe(fn){
+ if(busy)return
+ busy=true
+ try{await fn()}catch(e){
+  if(e instanceof TypeError||e instanceof ReferenceError||e instanceof SyntaxError){
+   const f=String(e.stack||'').match(/\/([a-z]+\.js):(\d+)/)
+   api('clientError',{script:f?.[1],line:Number(f?.[2])}).catch(()=>{})
+  }
+  if(!project&&!app.innerHTML)app.innerHTML='<main class="content"><h2>工作台启动失败</h2><p>'+esc(e.message)+'</p>'+B('intake-diagnostics','诊断日志')+'</main>'
+  notify(e.message)
+ }finally{busy=false}
+}
 document.addEventListener('click',e=>{
  const b=e.target.closest('button[data-click]');if(!b)return
  if(dialog.open&&['locate','select'].includes(b.dataset.click))dialog.close()

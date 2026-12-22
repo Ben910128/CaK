@@ -9,6 +9,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from .agent import Agent
+from .diagnostics import VERSION, recent, request_log, summary
 from .project import encode
 from .sas import hidden
 
@@ -16,6 +17,7 @@ WEB = Path(__file__).resolve().parents[1] / "web"
 
 
 def create(root, port):
+    root = Path(root).resolve()
     lock = threading.Lock()
     token = secrets.token_urlsafe(32)
 
@@ -24,7 +26,8 @@ def create(root, port):
             b = data if isinstance(data, bytes) else data.encode("utf8")
             self.send_response(code)
             self.send_header(
-                "Content-Type", mime if mime == "application/zip" else mime + "; charset=utf-8"
+                "Content-Type",
+                mime if mime == "application/zip" else mime + "; charset=utf-8",
             )
             self.send_header("Content-Length", str(len(b)))
             self.send_header("Cache-Control", "no-store")
@@ -46,7 +49,10 @@ def create(root, port):
             if key == "/":
                 return self.reply(
                     200,
-                    (WEB / "index.html").read_text(encoding="utf8").replace("__TOKEN__", token),
+                    (WEB / "index.html")
+                    .read_text(encoding="utf8")
+                    .replace("__TOKEN__", token)
+                    .replace("__VERSION__", VERSION),
                     "text/html",
                 )
             if key in (
@@ -77,67 +83,112 @@ def create(root, port):
                 and self.headers.get("X-Review") == token
             ):
                 return self.send_error(403)
+            event = {}
             try:
                 size = int(self.headers["Content-Length"])
                 if not 0 < size <= 5000000:
                     raise ValueError("请求长度不正确")
                 x = json.loads(self.rfile.read(size))
-                with lock:
-                    if x["action"] in (
-                        "env",
-                        "configure",
-                        "connection",
-                        "lookup",
-                        "sync",
-                        "prepare",
-                        "fetch",
-                        "import",
-                    ):
-                        if not hasattr(self.server, "operation"):
-                            raise ValueError("请用业务项目入口 setup 启用采集")
-                        if self.server.agent:
-                            self.server.agent.close()
+                if not isinstance(x, dict):
+                    raise ValueError("请求格式不正确")
+                if x.get("action") == "diagnostics":
+                    return self.reply(200, encode(recent(root)))
+                with request_log(root, x) as event:
+                    if x.get("action") == "clientError":
+                        script = x.get("script")
+                        if (
+                            script
+                            in (
+                                "app.js",
+                                "intake.js",
+                                "knowledge.js",
+                                "fields.js",
+                                "delivery.js",
+                                "ground.js",
+                            )
+                            and type(x.get("line")) is int
+                        ):
+                            event["trace"] = script + ":" + str(x["line"])
+                        event.update(level="ERROR", code="BROWSER_ERROR")
+                        return self.reply(200, "{}")
+                    with lock:
+                        if x["action"] in (
+                            "mappings",
+                            "saveMappings",
+                            "previewMapping",
+                            "env",
+                            "configure",
+                            "connection",
+                            "lookup",
+                            "sync",
+                            "prepare",
+                            "fetch",
+                            "import",
+                        ):
+                            if not hasattr(self.server, "operation"):
+                                raise ValueError("请用业务项目入口 setup 启用采集")
+                            if self.server.agent:
+                                self.server.agent.close()
+                                self.server.agent = None
+                            result = self.server.operation(x)
+                            summary(event, result)
+                            return self.reply(200, encode(result))
+                        write = x["action"] in [
+                            "save",
+                            "publish",
+                            "approveMacro",
+                            "knowledge",
+                            "reference",
+                            "submit",
+                        ]
+                        if (
+                            write
+                            or x["action"] in ("project", "delivery")
+                            or not self.server.agent
+                        ):
+                            if self.server.agent:
+                                self.server.agent.close()
                             self.server.agent = None
-                        return self.reply(200, encode(self.server.operation(x)))
-                    write = x["action"] in [
-                        "save",
-                        "publish",
-                        "approveMacro",
-                        "knowledge",
-                        "reference",
-                        "submit",
-                    ]
-                    if write or x["action"] in ("project", "delivery") or not self.server.agent:
-                        if self.server.agent:
-                            self.server.agent.close()
-                        self.server.agent = None
-                        self.server.agent = Agent(root)
-                    a = self.server.agent
-                    if write:
-                        try:
-                            result = a.review(x)
-                        finally:
-                            a.close()
-                            self.server.agent = None
-                    else:
-                        result = a.query(x)
-                    if x["action"] == "delivery":
-                        payload = result
-                    else:
-                        payload = encode(result)
+                            self.server.agent = Agent(root)
+                        a = self.server.agent
+                        if write:
+                            try:
+                                result = a.review(x)
+                            finally:
+                                a.close()
+                                self.server.agent = None
+                        else:
+                            result = a.query(x)
+                        summary(event, result)
+                        if x["action"] == "delivery":
+                            payload = result
+                        else:
+                            payload = encode(result)
                 self.reply(
                     200,
                     payload,
-                    "application/zip" if x["action"] == "delivery" else "application/json",
+                    "application/zip"
+                    if x["action"] == "delivery"
+                    else "application/json",
                 )
             except Exception as e:
-                self.reply(400, encode(dict(error=hidden(str(e)) or "数据格式不符合要求")))
+                self.reply(
+                    400,
+                    encode(
+                        dict(
+                            error=hidden(str(e)) or "数据格式不符合要求",
+                            requestId=event.get("id"),
+                        )
+                    ),
+                )
 
         def log_message(self, *args):
             pass
 
     server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
     server.agent = None
+    with request_log(root, {"action": "startup"}):
+        pass
     return server
 
 

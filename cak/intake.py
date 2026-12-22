@@ -229,7 +229,7 @@ def enabled(cfg, *kinds):
     return [r for r in cfg["roots"] if r["enabled"] and r["kind"] in kinds]
 
 
-def directories(client, base):
+def directories(client, base, skipped=None):
     try:
         if not stat.S_ISDIR(client.lstat(base).st_mode):
             raise ValueError(
@@ -237,6 +237,9 @@ def directories(client, base):
             )
         return client.listdir_attr(base)
     except PermissionError:
+        if skipped is not None:
+            skipped.append(base.rstrip("/") + "/")
+            return []
         raise ValueError(f"[DIRECTORY_DENIED] 已登录，但无权列出目录 {base}") from None
     except FileNotFoundError:
         raise ValueError(
@@ -248,11 +251,11 @@ def directories(client, base):
         ) from None
 
 
-def discover(client, cfg, cid):
+def discover(client, cfg, cid, skipped=None):
     cid = identifier(cid)
     matches = []
     for r in enabled(cfg, "code"):
-        for entry in directories(client, r["path"]):
+        for entry in directories(client, r["path"], skipped):
             if stat.S_ISDIR(entry.st_mode) and entry.filename[:9].upper() == cid:
                 matches.append(
                     dict(
@@ -262,11 +265,11 @@ def discover(client, cfg, cid):
     return sorted(matches, key=lambda x: x["path"])
 
 
-def remote_files(client, base, types):
+def remote_files(client, base, types, skipped=None):
     todo = [("", base)]
     while todo:
         folder, parent = todo.pop()
-        for entry in directories(client, parent):
+        for entry in directories(client, parent, skipped):
             if stat.S_ISDIR(entry.st_mode):
                 name = component(entry.filename)
                 todo.append((folder + name + "/", parent + "/" + name))
@@ -311,8 +314,10 @@ def log_files(root, cid):
                     )
 
 
-def select(cfg, client, cid, previous, choice):
-    matches = discover(client, cfg, cid)
+def select(cfg, client, cid, previous, choice, skipped):
+    matches = discover(client, cfg, cid, skipped)
+    if not matches and skipped:
+        return None, []
     if not matches:
         raise ValueError("启用的代码根目录下未找到该 ID")
     if previous:
@@ -330,6 +335,8 @@ def select(cfg, client, cid, previous, choice):
         if choice
         else matches[0]
     )
+    if not item and any(choice.startswith(p) for p in skipped):
+        return None, []
     if not item:
         raise ValueError("已选目录不在当前候选中，请核实路径和启用状态")
     return item, matches
@@ -339,9 +346,10 @@ def synchronize(root, cfg, client, cid, depth, choice="", force=False):
     cid = identifier(cid)
     state = load(root, "registry", dict(campaigns={}, files={}, paths={}))
     old = state["campaigns"].get(cid)
-    item, matches = select(cfg, client, cid, old, choice)
+    skipped = []
+    item, matches = select(cfg, client, cid, old, choice, skipped)
     if not item:
-        return dict(candidates=matches, id=cid)
+        return dict(candidates=matches, id=cid, skipped=skipped)
     server = [cfg["host"], cfg["port"]]
     if any(x["server"] != server for x in state["campaigns"].values()):
         raise ValueError("请为不同 SFTP 服务器使用独立项目")
@@ -379,12 +387,20 @@ def synchronize(root, cfg, client, cid, depth, choice="", force=False):
             if dst.exists():
                 if not prev or digest(dst.read_bytes()) != prev["sha256"]:
                     raise ValueError("本地有未托管文件或修改，已取消同步 " + key)
-                if not force and all(prev.get(k) == v for k, v in props.items()):
+                if (
+                    not force
+                    and not prev.get("unavailable")
+                    and all(prev.get(k) == v for k, v in props.items())
+                ):
                     fresh[key] = prev
                     continue
             if remote:
-                with client.open(path, "rb") as f:
-                    data = f.read()
+                try:
+                    with client.open(path, "rb") as f:
+                        data = f.read()
+                except PermissionError:
+                    skipped.append(path)
+                    continue
             else:
                 data = Path(path).read_bytes()
             if len(data) != size:
@@ -401,24 +417,43 @@ def synchronize(root, cfg, client, cid, depth, choice="", force=False):
     home.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(dir=home) as tmp:
         stage = Path(tmp)
-        collect(code, remote_files(client, item["path"], {".sas", ".inc", ".log"}), cid)
+        collect(
+            code,
+            remote_files(client, item["path"], {".sas", ".inc", ".log"}, skipped),
+            cid,
+        )
         if not any(k.lower().endswith(".sas") for k in fresh):
+            if skipped:
+                return dict(id=cid, candidates=[], skipped=skipped, noScripts=True)
             raise ValueError("目标目录没有 SAS 脚本，保留原快照")
+        campaign_skips = skipped.copy()
         for r in enabled(cfg, "macros", "includes"):
             folder = (
                 ("common/macros/" if r["kind"] == "macros" else "includes/")
                 + r["name"]
                 + "/"
             )
-            collect(folder, remote_files(client, r["path"], {".sas", ".inc"}), "shared")
+            collect(
+                folder,
+                remote_files(client, r["path"], {".sas", ".inc"}, skipped),
+                "shared",
+            )
             paths[r["path"] + "/"] = folder
         for r in enabled(cfg, "logs"):
             collect(logs + r["name"] + "/", log_files(r["path"], cid), cid, False)
-        retired = [
-            k
-            for k, v in files.items()
-            if v["owner"] in (cid, "shared") and k not in fresh
-        ]
+        # Access denial is not remote deletion. Keep last bytes but exclude them
+        # from the active project until a later successful download.
+        denied_dirs = tuple(p for p in skipped if p.endswith("/"))
+        denied_files = set(skipped)
+        unavailable = {}
+        retired = []
+        for k, v in files.items():
+            if v["owner"] not in (cid, "shared") or k in fresh:
+                continue
+            if v["path"] in denied_files or v["path"].startswith(denied_dirs):
+                unavailable[k] = dict(v, unavailable=True)
+            else:
+                retired.append(k)
         for key in retired:
             if not key.startswith((code, logs, "common/macros/", "includes/")):
                 raise ValueError("清单中存在无效的归档路径")
@@ -445,10 +480,17 @@ def synchronize(root, cfg, client, cid, depth, choice="", force=False):
                 if key in fresh:
                     local(stage, key).replace(dest)
                 files.pop(key, None)
+            files.update(unavailable)
             files.update(fresh)
+            state["shared_skipped"] = skipped[len(campaign_skips) :]
             state["paths"] = paths
             state["campaigns"][cid] = dict(
-                item, campaign=campaign, server=server, time=now(), batch=batch
+                item,
+                campaign=campaign,
+                server=server,
+                time=now(),
+                batch=batch,
+                skipped=campaign_skips,
             )
             save(root, "registry", state)
         except Exception:
@@ -462,6 +504,7 @@ def synchronize(root, cfg, client, cid, depth, choice="", force=False):
         id=cid,
         campaign=campaign,
         path=item["path"],
+        skipped=skipped,
         changed=len(changed),
         retired=len(retired),
         unchanged=len(fresh) - len(changed),

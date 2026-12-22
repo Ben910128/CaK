@@ -12,3 +12,12 @@
 .intake .link{white-space:normal;text-align:left}
 .intake small{margin-left:6px}
 .intake table{margin-top:8px}
+
+.skips{overflow-wrap:anywhere;max-height:42vh;overflow:auto}
+.skips ul{margin:6px 0;padding-left:20px}
+.diagnostics tr[hidden]{display:none}
+.diagnostics table{min-width:850px;font-size:13px}
+.diagnostics input{width:min(100%,420px)}
+.diagnostics td:nth-child(6){min-width:200px}
+.intake .mappingRow input:not([type=checkbox]){min-width:min(270px,100%)}
+.intake #pathResult{color:#453aa6;font-family:monospace}

@@ -15,6 +15,10 @@ def project_action(root, meta, x):
         raise ValueError("请使用项目入口 setup")
     action = x["action"]
     with h.exclusive(h.STORE):
+        if action in ("mappings", "saveMappings", "previewMapping"):
+            from .paths import edit
+
+            return edit(root, x)
         cfg = src.load(root, "settings", src.DEFAULTS)
         bindings = src.load(root, "registry", {}).get("campaigns", {})
         if action == "env":
@@ -51,11 +55,21 @@ def project_action(root, meta, x):
                         raise ValueError("已有同名任务，不能替换")
             with src.connect(cfg, x.get("password")) as client:
                 if action == "connection":
+                    skipped = []
                     for r in roots:
-                        src.directories(client, src.remote_path(r["path"].strip()))
-                    return dict(ok=True, checked=len(roots))
+                        src.directories(
+                            client, src.remote_path(r["path"].strip()), skipped
+                        )
+                    return dict(
+                        ok=True, checked=len(roots) - len(skipped), skipped=skipped
+                    )
                 if action == "lookup":
-                    return dict(candidates=src.discover(client, cfg, cid), id=cid)
+                    skipped = []
+                    return dict(
+                        candidates=src.discover(client, cfg, cid, skipped),
+                        id=cid,
+                        skipped=skipped,
+                    )
                 result = src.synchronize(
                     root,
                     cfg,
@@ -97,10 +111,13 @@ def project_action(root, meta, x):
                     if req["path"] != cfg["export"] + "/cak_" + req["id"] + ".csv":
                         raise ValueError("输出路径已改变，请重新生成 SAS")
                     with src.connect(cfg, x.get("password")) as client:
-                        if not stat.S_ISREG(client.lstat(req["path"]).st_mode):
-                            raise ValueError("采集结果必须是普通 CSV 文件")
-                        with client.open(req["path"], "rb") as stream:
-                            data = stream.read()
+                        try:
+                            if not stat.S_ISREG(client.lstat(req["path"]).st_mode):
+                                raise ValueError("采集结果必须是普通 CSV 文件")
+                            with client.open(req["path"], "rb") as stream:
+                                data = stream.read()
+                        except PermissionError:
+                            return dict(skipped=[req["path"]])
                 else:
                     data = x["csv"].encode("utf8")
                 result = metadata.ingest(root, req, data)
