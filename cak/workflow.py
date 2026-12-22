@@ -26,7 +26,18 @@ def project_action(root, meta, x):
         if action in ("connection", "sync", "lookup"):
             if action != "connection" and not cfg.get("host"):
                 raise ValueError("请先通过 setup 工作台配置 SFTP 和代码根目录")
-            cfg = src.settings(x["settings"] if action == "connection" else cfg)
+            if action == "connection":
+                form = x["settings"]
+                roots = [
+                    r
+                    for r in form.get("roots", [])
+                    if r.get("enabled", True)
+                    and r.get("kind") != "logs"
+                    and r.get("path", "").strip()
+                ]
+                cfg = src.settings(dict(form, roots=[], export=""))
+            else:
+                cfg = src.settings(cfg)
             if action != "connection":
                 cid = src.identifier(x.get("id"))
                 if (h.STORE / cid / "state.json").exists():
@@ -40,9 +51,9 @@ def project_action(root, meta, x):
                         raise ValueError("已有同名任务，不能替换")
             with src.connect(cfg, x.get("password")) as client:
                 if action == "connection":
-                    for r in src.enabled(cfg, "code", "includes", "macros"):
-                        src.directories(client, r["path"])
-                    return dict(ok=True)
+                    for r in roots:
+                        src.directories(client, src.remote_path(r["path"].strip()))
+                    return dict(ok=True, checked=len(roots))
                 if action == "lookup":
                     return dict(candidates=src.discover(client, cfg, cid), id=cid)
                 result = src.synchronize(
@@ -67,7 +78,8 @@ def project_action(root, meta, x):
             try:
                 inspection = a.inspect(c)
                 if x.get("ticket") and (
-                    x["ticket"] != inspection["ticket"] or x.get("preview") != inspection["preview"]
+                    x["ticket"] != inspection["ticket"]
+                    or x.get("preview") != inspection["preview"]
                 ):
                     raise ValueError("请先保存当前草稿或重新扫描")
                 if action == "prepare":

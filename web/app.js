@@ -85,7 +85,7 @@ async function home(){
  const p=await api('project')
  clearSession();project=p;dialog.close();show(1)
  const incoming=handoff.get('intake')
- if(incoming&&/^[a-z0-9]{7}$/i.test(incoming)&&document.documentElement.dataset.cak){
+ if(incoming&&/^[a-z0-9]{9}$/i.test(incoming)&&document.documentElement.dataset.cak){
   handoff.delete('intake')
   const env=await api('env')
   return env.settings.host?startView(env,incoming.toUpperCase()):environmentView(env.settings)

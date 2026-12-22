@@ -284,9 +284,11 @@ def execute(args):
             force=args.force,
             extra=args.extra,
         )
-        if x["action"] in ("sync", "lookup", "fetch") and not args.key:
+        if x["action"] in ("sync", "lookup"):
+            identifier(args.campaign)
+        if x["action"] in ("sync", "lookup", "fetch"):
             if not sys.stdin.isatty():
-                raise ValueError("请在本机 setup 工作台输入密码，或已配置 SSH 密钥时使用 --key")
+                raise ValueError("请在本机 setup 工作台输入本次 SFTP 登录密码")
             from getpass import getpass
 
             x["password"] = getpass("SFTP password: ")
@@ -374,7 +376,6 @@ def main():
     parser.add_argument("--truth", type=Path)
     parser.add_argument("--table")
     parser.add_argument("--field")
-    parser.add_argument("--key", action="store_true")
     parser.add_argument("--force", action="store_true")
     parser.add_argument("--choice")
     parser.add_argument("--extra", default="")

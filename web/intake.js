@@ -1,8 +1,9 @@
 'use strict';
 const intakeButton=(action,label,style='plain',id='')=>B('intake-'+action,label,style,id)
-const intakePassword=()=>'<label>本次 SFTP 密码<input type="password" id="remotePass" autocomplete="off" placeholder="留空使用已配置的 SSH 密钥"></label>'
+const intakePassword=()=>'<label>本次 SFTP 密码<input type="password" id="remotePass" autocomplete="off" required placeholder="请输入本次登录密码"></label>'
 function takePassword(){
  const p=$('#remotePass'),value=p.value
+ if(!value)throw Error('请输入本次 SFTP 登录密码')
  p.value=''
  return value
 }
@@ -15,7 +16,7 @@ function intakeRoot(r={}){
  ${intakeButton('remove','移除')}</div>`
 }
 function intakeForm(){
- return {host:$('#remoteHost').value,user:$('#remoteUser').value,port:$('#remotePort').value,export:$('#remoteExport').value,
+ return {host:$('#remoteHost').value,user:$('#remoteUser').value,port:$('#remotePort').value,fingerprint:$('#hostPin').value.trim(),export:$('#remoteExport').value,
  roots:[...document.querySelectorAll('.rootRow')].map(el=>{
  const [enabled,kind,name,path]=el.children
  return {enabled:enabled.checked,kind:kind.value,name:name.value,path:path.value}
@@ -26,9 +27,11 @@ function environmentView(s){
  <label>SFTP 主机<input id="remoteHost" value="${esc(s.host)}"></label>
  <label>端口<input type="number" id="remotePort" value="${esc(s.port)}"></label>
  <label>用户名<input id="remoteUser" value="${esc(s.user)}"></label>${intakePassword()}</div>
- <p class="muted">请先核实服务器密钥并加入 known_hosts。密码只用于当次连接。</p>
+ <label>服务器 SHA256 指纹（已配置 known_hosts 可留空）<input id="hostPin" spellcheck="false" placeholder="SHA256:…" value="${esc(s.fingerprint)}"></label>
+ <p class="muted">仅使用账号和密码登录，每次连接后需重新输入。服务器指纹用于核实服务器身份，请向管理员独立确认。</p>
+ <p id="testStatus" role="status"></p>
  <label>SAS 与 SFTP 共用的 Metadata 输出目录<input id="remoteExport" value="${esc(s.export)}" placeholder="/home/user/cak"></label>
- <h3>来源目录</h3><p>勾选启用。代码和本地日志根目录下一级应为「7 位 ID + 活动名称」。公共资源直接指定所在目录。</p>
+ <h3>来源目录</h3><p>勾选启用。代码和本地日志根目录下一级应为「9 位 ID + 活动名称」。公共资源直接指定所在目录。</p>
  <div id="rootList">${(s.roots.length?s.roots:[{}]).map(intakeRoot).join('')}</div>
  ${intakeButton('add','＋ 增加根目录')}</section>`,
  intakeButton('test','测试连接')+intakeButton('save','保存设置','main'),true)
@@ -36,10 +39,10 @@ function environmentView(s){
 function startView(env,id=''){
  modal('按 Campaign ID 分析',`<section class="intake">
  <p>从启用的代码根目录查找活动，递归同步 SAS、INC 和 LOG，并合并本地同步日志。刷新时会归档已移除的托管文件。</p>
- <div class="intakeLine"><label>Campaign ID<input id="remoteId" maxlength="7" value="${esc(id)}" placeholder="A1B2C3D"></label>${intakePassword()}</div>
+ <div class="intakeLine"><label>Campaign ID<input id="remoteId" minlength="9" maxlength="9" pattern="[A-Za-z0-9]{9}" value="${esc(id)}" placeholder="A1B2C3D4E"></label>${intakePassword()}</div>
  <label><input type="checkbox" id="remoteForce"> 重新读取所有文件</label>
  <div id="matches"></div><h3>已同步的活动</h3>
- ${Object.entries(env.campaigns).map(([key,obj])=>`<div class="item">${intakeButton('pick',esc(key),'link',key)} ${esc(obj.path)}<br><small>${esc(obj.time)}</small></div>`).join('')||'暂无记录'}
+ ${Object.entries(env.campaigns).filter(([key])=>/^[A-Za-z0-9]{9}$/.test(key)).map(([key,obj])=>`<div class="item">${intakeButton('pick',esc(key),'link',key)} ${esc(obj.path)}<br><small>${esc(obj.time)}</small></div>`).join('')||'暂无记录'}
  </section>`,intakeButton('env','环境设置')+intakeButton('lookup','只查目录')+intakeButton('sync','同步并分析','main'))
 }
 function folderView(){
@@ -90,7 +93,15 @@ async function intakeAction(action,id){
  case 'env':return environmentView((await api('env')).settings)
  case 'add':$('#rootList').insertAdjacentHTML('beforeend',intakeRoot());return
  case 'remove':return
- case 'test':await api('connection',{password:takePassword(),settings:intakeForm()});return notify('连接成功，已检查启用的远端目录')
+ case 'test':{
+ $('#testStatus').textContent=''
+ const password=takePassword()
+ notify('正在测试 SFTP 连接…')
+ const r=await api('connection',{password,settings:intakeForm()})
+ notify('')
+ $('#testStatus').textContent='账号登录及 SFTP 通道正常，已检查 '+r.checked+' 个远端目录。请保存设置。'
+ return
+ }
  case 'save':return startView(await api('configure',{settings:intakeForm()}))
  case 'start':{
  const env=await api('env')
@@ -100,10 +111,11 @@ async function intakeAction(action,id){
  case 'lookup':case 'sync':case 'choice':{
  if(dirty)throw Error('请先保存当前 DAG 草稿')
  const cid=$('#remoteId').value.trim(),force=$('#remoteForce').checked
+ if(!/^[A-Za-z0-9]{9}$/.test(cid))throw Error('Campaign ID 须为 9 位英文字母或数字')
  notify('正在读取来源，请稍候…')
  const r=await api(action==='lookup'?'lookup':'sync',{id:cid,password:takePassword(),choice:id,force})
  if(r.candidates){
- $('#matches').innerHTML='<p>请选择来源。密码登录时请再次输入本次密码。</p>'+ (r.candidates.map(m=>b('choice',esc(m.root+' · '+m.path),'link',m.path)).join('<br>')||'没有匹配目录')
+ $('#matches').innerHTML='<p>请选择来源。请重新输入本次密码。</p>'+ (r.candidates.map(m=>b('choice',esc(m.root+' · '+m.path),'link',m.path)).join('<br>')||'没有匹配目录')
  return notify('')
  }
  const target=new URL(r.task.review_url,location.origin)
@@ -152,6 +164,7 @@ document.addEventListener('change',e=>{
  }
 })
 document.addEventListener('input',e=>{
+ if($('#testStatus'))$('#testStatus').textContent=''
  if(e.target.id==='remoteId')$('#matches').innerHTML=''
  if(e.target.id==='schemaSearch')document.querySelectorAll('.schemaItem').forEach(el=>{el.hidden=!el.textContent.toLowerCase().includes(e.target.value.trim().toLowerCase())})
 })

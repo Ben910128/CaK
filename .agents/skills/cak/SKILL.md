@@ -10,9 +10,9 @@ description: 在 VS Code 编排 SAS 分析、审核交接、断点续跑和本�
 ## 由 Campaign ID 开始
 
 - 对独立业务目录用本仓库的 control.py 并提供 --project <业务目录>。业务项目入口支持 `setup`，与 `serve` 共用一个工作台。先执行 `info` 确认项目。用户要求首次设置且当前目录是明确指定的新业务项目时先 `init`，不加示例参数。使用已返回的本机 URL。设置和凭据由用户填写。
-- `$cak A1B2C3D`、`$cak refresh A1B2C3D` 表示按七位英数字 ID 从已配置来源同步并分析。按需读取 cak-discovery 和 cak-sync。已明确配置 SSH 密钥的项目分别传入 `campaign A1B2C3D --key` 或 `refresh A1B2C3D --key`。密码或登录方式未知时启动 setup，给出本机地址后附 `?intake=A1B2C3D`，由用户在浏览器输入密码并同步。不要向聊天、命令参数、环境变量或文件写密码。多候选由用户在工作台选择。校验返回的项目、路径、任务和待审状态。
-- 表结构见 cak-metadata。按需执行 `prepare A1B2C3D`，返回本地 SAS 路径和采集范围，由用户分配 Libref 并在同一会话自行运行。用户完成后可在工作台取回，密钥方式可用 `fetch A1B2C3D --key`，用户指定离线文件时可用 `import A1B2C3D --csv <文件>`。核对未返回的表和库，不代替确认。
-- `$cak resume A1B2C3D` 仅恢复项目内同名任务，使用 `resume A1B2C3D`，不触发 SFTP。同步、导入、保存草稿都不能代表审批通过。
+- `$cak A1B2C3D4E`、`$cak refresh A1B2C3D4E` 表示按九位英数字 ID 从已配置来源同步并分析。按需读取 cak-discovery 和 cak-sync。启动 setup，给出本机地址后附 `?intake=A1B2C3D4E`，由用户在浏览器输入密码并同步。不要向聊天、命令参数、环境变量或文件写密码。多候选由用户在工作台选择。校验返回的项目、路径、任务和待审状态。
+- 表结构见 cak-metadata。按需执行 `prepare A1B2C3D4E`，返回本地 SAS 路径和采集范围，由用户分配 Libref 并在同一会话自行运行。用户完成后可在工作台取回，由用户在本机页面输入账号密码，禁止代理收集凭据，用户指定离线文件时可用 `import A1B2C3D4E --csv <文件>`。核对未返回的表和库，不代替确认。
+- `$cak resume A1B2C3D4E` 仅恢复项目内同名任务，使用 `resume A1B2C3D4E`，不触发 SFTP。同步、导入、保存草稿都不能代表审批通过。
 
 ## 任务路由
 

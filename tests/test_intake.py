@@ -4,12 +4,14 @@ import csv
 import io
 import json
 import os
+import socket
+import sys
 import tempfile
 import unittest
 from contextlib import nullcontext
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import control
 import harness
@@ -72,7 +74,17 @@ def export(request, tables):
     for t, fields in tables.items():
         for i, f in enumerate(fields, 1):
             writer.writerow(
-                [request["id"], *t.split("."), f, "金额, RMB", "num", 8, "comma12.2", "best.", i]
+                [
+                    request["id"],
+                    *t.split("."),
+                    f,
+                    "金额, RMB",
+                    "num",
+                    8,
+                    "comma12.2",
+                    "best.",
+                    i,
+                ]
             )
     return out.getvalue()
 
@@ -90,7 +102,7 @@ class Intake(unittest.TestCase):
         self.store.start()
         self.addCleanup(self.store.stop)
         self.remote = Remote(base / "server")
-        self.folder = self.remote.file("/retail/a1B2c3D 活动")
+        self.folder = self.remote.file("/retail/a1B2c3D4e 活动")
         self.script = put(
             self.folder / "prep/01_base.SAS",
             '%include "/shared/env.inc";\n%let dt=202611;\nproc sql; create table wrk.base as select * from ods.dep_&dt.; quit;',
@@ -100,7 +112,7 @@ class Intake(unittest.TestCase):
         put(self.remote.file("/shared/env.inc"), "%let x=1;")
         self.remote.file("/wealth").mkdir()
         self.logs = base / "SharePoint"
-        put(self.logs / "A1B2C3D test/prep/01_base.LOG", "SUCCESS")
+        put(self.logs / "A1B2C3D4E test/prep/01_base.LOG", "SUCCESS")
         self.cfg = intake.settings(
             dict(
                 host="example.invalid",
@@ -120,38 +132,120 @@ class Intake(unittest.TestCase):
         intake.save(self.root, "settings", self.cfg)
 
     def sync(self, **kw):
-        return intake.synchronize(self.root, self.cfg, self.remote, "a1b2c3d", 1, **kw)
+        return intake.synchronize(
+            self.root, self.cfg, self.remote, "a1b2c3d4e", 1, **kw
+        )
 
     def action(self, action, **options):
         with patch.object(intake, "connect", return_value=nullcontext(self.remote)):
             return project_action(
                 self.root,
                 self.meta,
-                dict(action=action, campaign="A1B2C3D", id="A1B2C3D", **options),
+                dict(action=action, campaign="A1B2C3D4E", id="A1B2C3D4E", **options),
             )
 
-    def inspect(self, c="A1B2C3D"):
+    def inspect(self, c="A1B2C3D4E"):
         a = Agent(self.root)
         try:
             return a.inspect(c)
         finally:
             a.close()
 
+    def test_nine_characters_are_significant(self):
+        put(self.remote.file("/wealth/A1B2C3D4F other/foreign.sas"), "")
+        put(self.logs / "A1B2C3D4F other/02_clean.log", "SUCCESS")
+        self.assertEqual(intake.identifier("a1b2c3d4e"), "A1B2C3D4E")
+        result = self.sync()
+        self.assertEqual(result["id"], "A1B2C3D4E")
+        self.assertEqual(result["logs"], 2)
+        self.assertFalse(any("foreign" in path for path in self.remote.reads))
+
+    def test_password_only_and_no_blank_fallback(self):
+        fake = MagicMock()
+        client = fake.SSHClient.return_value
+        with patch.dict(sys.modules, {"paramiko": fake}):
+            for blank in ("", None):
+                with self.assertRaisesRegex(ValueError, "PASSWORD_REQUIRED"):
+                    with intake.connect(self.cfg, blank):
+                        self.fail("unexpected connection")
+            fake.SSHClient.assert_not_called()
+            with intake.connect(self.cfg, " synthetic password "):
+                pass
+            opts = client.connect.call_args.kwargs
+            self.assertEqual(opts["password"], " synthetic password ")
+            self.assertEqual(opts["username"], "u")
+            self.assertIs(opts["allow_agent"], False)
+            self.assertIs(opts["look_for_keys"], False)
+            client.close.assert_called_once()
+
+    def test_verified_pin_or_known_hosts_required(self):
+        key = SimpleNamespace(asbytes=lambda: b"test fixture")
+        fingerprint = intake.host_fingerprint(key)
+        self.assertTrue(fingerprint.startswith("SHA256:"))
+        with self.assertRaisesRegex(ValueError, "HOST_UNKNOWN"):
+            intake.VerifyHost("").missing_host_key(None, "example.invalid", key)
+        with self.assertRaisesRegex(ValueError, "HOST_CHANGED"):
+            intake.VerifyHost("SHA256:" + "A" * 43).missing_host_key(
+                None, "example.invalid", key
+            )
+        cfg = intake.settings(dict(self.cfg, fingerprint=fingerprint))
+        intake.VerifyHost(cfg["fingerprint"]).missing_host_key(
+            None, "example.invalid", key
+        )
+        with self.assertRaisesRegex(ValueError, "指纹"):
+            intake.settings(dict(self.cfg, fingerprint="invalid"))
+
+    def test_safe_diagnostics(self):
+        fake = SimpleNamespace(
+            BadHostKeyException=type("BadHostKeyException", (Exception,), {}),
+            BadAuthenticationType=type("BadAuthenticationType", (Exception,), {}),
+            AuthenticationException=type("AuthenticationException", (Exception,), {}),
+            SSHException=type("SSHException", (Exception,), {}),
+            ssh_exception=SimpleNamespace(
+                NoValidConnectionsError=type("Unavailable", (Exception,), {})
+            ),
+        )
+        for exc, code in [
+            (socket.gaierror(), "DNS"),
+            (socket.timeout(), "TIMEOUT"),
+            (ConnectionRefusedError(), "REFUSED"),
+            (fake.BadHostKeyException(), "HOST_CHANGED"),
+            (fake.AuthenticationException("sensitive"), "AUTH_FAILED"),
+            (fake.BadAuthenticationType(), "AUTH_METHOD"),
+            (fake.SSHException(), "SSH"),
+        ]:
+            message = intake.connection_error(fake, exc, "ssh", "example.invalid:22")
+            self.assertIn("[" + code + "]", message)
+            self.assertNotIn("sensitive", message)
+        self.assertIn(
+            "SFTP_CHANNEL", intake.connection_error(fake, OSError(), "sftp", "server")
+        )
+
+    def test_connection_can_run_before_root_configuration(self):
+        form = dict(self.cfg, roots=[dict(kind="code", name="", path="")])
+        self.assertEqual(self.action("connection", settings=form)["checked"], 0)
+        form["roots"][0]["path"] = "/missing"
+        with self.assertRaisesRegex(ValueError, "DIRECTORY_MISSING"):
+            self.action("connection", settings=form)
+        with patch.object(self.remote, "lstat", side_effect=PermissionError()):
+            with self.assertRaisesRegex(ValueError, "DIRECTORY_DENIED"):
+                self.action("connection", settings=form)
+
     def test_id_disambiguation_and_binding(self):
-        put(self.remote.file("/wealth/A1B2C3D copy/foreign.sas"), "")
+        put(self.remote.file("/wealth/A1B2C3D4E copy/foreign.sas"), "")
         self.assertEqual(len(self.sync()["candidates"]), 2)
         self.assertEqual(self.remote.reads, [])
-        self.sync(choice="/retail/a1B2c3D 活动")
+        self.sync(choice="/retail/a1B2c3D4e 活动")
         self.assertEqual(self.sync()["changed"], 0)
         with self.assertRaises(ValueError):
-            self.sync(choice="/wealth/A1B2C3D copy")
+            self.sync(choice="/wealth/A1B2C3D4E copy")
         self.assertFalse(any("foreign" in path for path in self.remote.reads))
         self.assertNotIn("not-saved", json.dumps(self.cfg))
 
     def test_filters_incremental_log_dedup_and_local_edits(self):
         for ext in ("sas7bdat", "csv", "xlsx", "txt", "log.old", "zip", "sas.exe"):
             put(self.folder / ("data." + ext), "secret")
-        put(self.logs / "A1B2C3D test/ignored.sas", "x")
+        put(self.logs / "A1B2C3D4E test/ignored.sas", "x")
         result = self.sync()
         self.assertEqual(result["logs"], 2)
         self.assertEqual(len(self.remote.reads), 4)
@@ -163,7 +257,7 @@ class Intake(unittest.TestCase):
         self.assertEqual(len(log), 1)
         self.assertEqual(len(log[0]["sources"]), 2)
         self.assertIn("includes/shared/env.inc", x["result"]["resources"])
-        dst = self.root / "source/campaigns/A1B2C3D/prep/01_base.SAS"
+        dst = self.root / "source/campaigns/A1B2C3D4E/prep/01_base.SAS"
         self.assertEqual(int(dst.stat().st_mtime), int(self.script.stat().st_mtime))
         put(dst, "my changes")
         with self.assertRaisesRegex(ValueError, "本地"):
@@ -181,7 +275,9 @@ class Intake(unittest.TestCase):
         self.assertEqual(len(self.inspect()["files"]), 3)
         r = self.sync()
         self.assertEqual(r["retired"], 1)
-        self.assertEqual(len(list((self.root / ".cak/history" / r["batch"]).rglob("*.sas"))), 1)
+        self.assertEqual(
+            len(list((self.root / ".cak/history" / r["batch"]).rglob("*.sas"))), 1
+        )
         self.assertEqual(len(self.inspect()["files"]), 2)
 
     def test_folder_match_and_ambiguous_evidence(self):
@@ -193,7 +289,8 @@ class Intake(unittest.TestCase):
         self.assertFalse(other["logs"])
         self.assertIn("ambiguous", other)
         self.assertEqual(
-            next(f for f in files if "/prep/" in f["path"])["logs"][0]["status"], "SUCCESS"
+            next(f for f in files if "/prep/" in f["path"])["logs"][0]["status"],
+            "SUCCESS",
         )
 
     def test_dates_not_automatically_whole_campaign_versions(self):
@@ -206,7 +303,14 @@ class Intake(unittest.TestCase):
         for name in ["..", "NUL.sas", "C:abc", "a/b", "x\\z", "a.", "a ", "a?b"]:
             with self.assertRaises(ValueError):
                 intake.component(name)
-        for value in ["A23456", "A2345678", "ß123456", "../1234"]:
+        for value in [
+            "A23456",
+            "A1B2C3D",
+            "A2345678",
+            "A123456789",
+            "ß12345678",
+            "../123456",
+        ]:
             with self.assertRaises(ValueError):
                 intake.identifier(value)
         for path in ["/", "/tmp/../etc", "../x", "/tmp/'file", "/tmp/&date"]:
@@ -219,7 +323,7 @@ class Intake(unittest.TestCase):
 
     def test_workflow_request_fetch_resume_and_reuse(self):
         initial = self.action("sync", password="transient")["task"]
-        self.assertEqual(initial["task"], "A1B2C3D")
+        self.assertEqual(initial["task"], "A1B2C3D4E")
         self.assertEqual(initial["status"], "awaiting_review")
         req = self.action("prepare")
         self.assertEqual(req["shared"], ["ODS.DEP_202611"])
@@ -259,7 +363,9 @@ class Intake(unittest.TestCase):
         self.assertEqual(other["ODS.DEP_202612"]["status"], "复用")
         self.assertEqual(other["WRK.BASE"]["inferred"], ["CUST_ID", "AMT"])
         self.assertNotIn("SEN.SMS", other)
-        self.assertNotIn("transient", json.dumps(intake.load(self.root, "registry", {})))
+        self.assertNotIn(
+            "transient", json.dumps(intake.load(self.root, "registry", {}))
+        )
 
     def test_invalid_request_and_scope(self):
         self.sync()
@@ -273,7 +379,7 @@ class Intake(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.action("import", csv=payload)
         self.assertFalse((self.root / ".cak/dictionary.json").exists())
-        put(self.root / "source/campaigns/A1B2C3D/new.sas", "data out.a;run;")
+        put(self.root / "source/campaigns/A1B2C3D4E/new.sas", "data out.a;run;")
         with self.assertRaisesRegex(ValueError, "变化"):
             self.action("import", csv=export(req, {"WRK.BASE": ["ID"]}))
 
@@ -285,7 +391,9 @@ class Intake(unittest.TestCase):
         again = self.action("sync")
         self.assertEqual(again["task"]["task"], first["task"]["task"])
         self.assertEqual(again["changed"], 0)
-        self.assertEqual(again["task"]["last_run"]["reused"], ["project", "macro", "dag"])
+        self.assertEqual(
+            again["task"]["last_run"]["reused"], ["project", "macro", "dag"]
+        )
 
         def cli(*args):
             return json.loads(
@@ -300,15 +408,17 @@ class Intake(unittest.TestCase):
                 )
             )
 
-        req = cli("prepare", "a1b2c3d", "--extra", "local")
+        req = cli("prepare", "a1b2c3d4e", "--extra", "local")
         self.assertIn("LOCAL", req["full"])
         file = put(
             self.root / "physical.csv",
             export(req, {"LOCAL.TRX_202611": ["ID"], "WRK.BASE": ["ID"]}),
         )
-        self.assertEqual(cli("import", "A1B2C3D", "--csv", str(file))["tables"], 2)
-        self.assertIn("A1B2C3D/LOCAL.TRX_202611", intake.load(self.root, "dictionary", {}))
-        self.assertEqual(cli("resume", "a1b2c3d")["status"], "awaiting_review")
+        self.assertEqual(cli("import", "A1B2C3D4E", "--csv", str(file))["tables"], 2)
+        self.assertIn(
+            "A1B2C3D4E/LOCAL.TRX_202611", intake.load(self.root, "dictionary", {})
+        )
+        self.assertEqual(cli("resume", "a1b2c3d4e")["status"], "awaiting_review")
         self.assertEqual(len(cli("list")), 1)
 
     def test_invalid_libref_and_final_write(self):
@@ -317,9 +427,14 @@ class Intake(unittest.TestCase):
             self.action("prepare", extra="WORK")
         with self.assertRaises(ValueError):
             self.action("prepare", extra="bad';")
-        put(self.root / "source/campaigns/A1B2C3D/03_final.sas", "data wrk.base; x=1; run;")
+        put(
+            self.root / "source/campaigns/A1B2C3D4E/03_final.sas",
+            "data wrk.base; x=1; run;",
+        )
         req = self.action("prepare")
-        self.action("import", csv=export(req, {"WRK.BASE": ["X"], "ODS.DEP_202611": ["AMT"]}))
+        self.action(
+            "import", csv=export(req, {"WRK.BASE": ["X"], "ODS.DEP_202611": ["AMT"]})
+        )
         review = next(s for s in self.inspect()["schema"] if s["table"] == "WRK.BASE")
         self.assertEqual(review["inferred"], ["X"])
         self.assertEqual(review["onlyCode"], [])
@@ -327,5 +442,10 @@ class Intake(unittest.TestCase):
     def test_date_scope(self):
         for table in ("ODS.TRX_202612", "ODS.TRX20261201"):
             self.assertEqual(metadata.logical(table), "ODS.TRX")
-        for t in ("ODS.TRX_202613", "ODS.TRX_20260230", "WRK.TRX_202601", "ODS.TRX_1234"):
+        for t in (
+            "ODS.TRX_202613",
+            "ODS.TRX_20260230",
+            "WRK.TRX_202601",
+            "ODS.TRX_1234",
+        ):
             self.assertEqual(metadata.logical(t), t)

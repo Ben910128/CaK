@@ -15,7 +15,7 @@ CaK 面向一个人在本机审核多个 SAS Campaign。主流程在 Python 和�
 
 ## CaK 2.1 部门分发
 
-用 `$cak setup` 增加代码、公共资源和本地日志根目录，随后用 `$cak A1B2C3D` 开始。详见 [从 Campaign ID 开始](Guide.md#campaign-id)。
+用 `$cak setup` 增加代码、公共资源和本地日志根目录，随后用 `$cak A1B2C3D4E` 开始。详见 [从 Campaign ID 开始](Guide.md#campaign-id)。
 
 第一次安装请先看 [部门安装与使用指南](Deploy.md)。在新的解压目录运行 `install.py`，然后使用 VS Code 打开业务项目。Codex 输入 `$cak`，Copilot 选择 CaK。全局入口和 Python 分析引擎按用户安装，任务和审核数据按项目保存。无需安装新的 VS Code 扩展。已有任务仍可按原来的步骤使用。
 
