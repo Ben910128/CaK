@@ -69,7 +69,7 @@ def clean_key(path):
 
 
 def snapshot(path, depth=1):
-    parts = path.split("/")[1+depth:-1]
+    parts = path.split("/")[1 + depth : -1]
     for i, p in enumerate(parts):
         if re.fullmatch(r"(?:20\d{2}[-_]?\d{2}(?:[-_]?\d{2})?|v\d+|batch[_-]?\w+)", p, re.I):
             return "/".join(parts[: i + 1])
@@ -156,6 +156,8 @@ class Project:
         self.blocked = []
         self.logs = {}
         self.meta = {}
+        self.details = {}
+        self.origins = {}
         self.keys = {}
         self.warnings = []
         self.proposals = {}
@@ -185,7 +187,15 @@ class Project:
         ]
 
     def scan(self):
+        from .intake import load
+        from .metadata import column, logical
+
         self.hashes = {}
+        registry = load(self.root, "registry", {})
+        self.managed = {entry["campaign"] for entry in registry.get("campaigns", {}).values()}
+        self.cfg["paths"] = {**self.cfg["paths"], **registry.get("paths", {})}
+        for entry in registry.get("campaigns", {}).values():
+            self.cfg["paths"][entry["path"] + "/"] = "campaigns/" + entry["campaign"] + "/"
         for dirname in ("source", "metadata", "proposals"):
             root = self.root / dirname
             for p in sorted(root.rglob("*")):
@@ -194,7 +204,7 @@ class Project:
                 key = p.relative_to(root).as_posix()
                 ext = p.suffix.lower()
                 if dirname == "source":
-                    if key.startswith("logs/"):
+                    if key.startswith("logs/") or (key.startswith("campaigns/") and ext == ".log"):
                         if ext not in (".log", ".txt"):
                             continue
                     elif ext not in (".sas", ".inc") or not key.startswith(
@@ -230,28 +240,57 @@ class Project:
                             if r.get("libname") and "." not in table:
                                 table = r["libname"] + "." + table
                             prefix = (
-                                "/".join(key.split("/")[1:1+self.depth]) + "/"
+                                "/".join(key.split("/")[1 : 1 + self.depth]) + "/"
                                 if key.startswith("campaign_base/") and key.count("/") > self.depth
                                 else ""
                             )
+                            info = column({k.strip().lower(): v for k, v in row.items() if k})
+                            info["name"] = col
+                            self.details.setdefault(prefix + table, []).append(info)
                             self.meta.setdefault(prefix + table, []).append(col)
-                            if r.get("primary_key", r.get("is_key", "")) in ("1", "Y", "TRUE", "PK"):
+                            if r.get("primary_key", r.get("is_key", "")) in (
+                                "1",
+                                "Y",
+                                "TRUE",
+                                "PK",
+                            ):
                                 self.keys.setdefault(prefix + table, []).append(col)
-                    elif key.startswith("logs/"):
-                        self.logs[key] = read_log(key, txt, stamp)
+                    elif key.startswith("logs/") or (
+                        key.startswith("campaigns/") and ext == ".log"
+                    ):
+                        self.logs[key] = dict(read_log(key, txt, stamp), rev=rev, sources=[key])
                     else:
                         self.files[key] = dict(
                             path=key, rev=rev, stamp=stamp, text=txt, stage=stage(key)
                         )
                 except (UnicodeError, ValueError, KeyError, TypeError) as e:
                     self.warnings.append(key + " · " + str(e))
-                    if key.startswith("campaigns/"):
+                    if key.startswith("campaigns/") and ext in (".sas", ".inc"):
                         self.blocked.append(key)
+        for table in sorted(self.details):
+            alias = logical(table)
+            if (
+                "/" not in table
+                and alias != table
+                and (alias not in self.details or alias in self.origins)
+            ):
+                self.origins[alias] = table
+                self.details[alias] = self.details[table]
+                self.meta[alias] = self.meta[table]
+        cache = load(self.root, "dictionary", {})
+        if cache:
+            self.hashes[".cak/dictionary.json"] = [digest(cache), 0]
+        for key, entry in cache.items():
+            self.details[key] = entry["columns"]
+            self.origins[key] = entry["table"]
+            self.meta[key] = [f["name"] for f in entry["columns"]]
         self.campaigns = sorted(
             {
-                "/".join(k.split("/")[1:1+self.depth])
+                "/".join(k.split("/")[1 : 1 + self.depth])
                 for k in self.files
-                if k.startswith("campaigns/") and k.count("/") > self.depth and k.lower().endswith(".sas")
+                if k.startswith("campaigns/")
+                and k.count("/") > self.depth
+                and k.lower().endswith(".sas")
             },
             key=natural,
         )
@@ -261,18 +300,26 @@ class Project:
         if c not in self.campaigns:
             raise ValueError("Campaign 不存在")
         prefix = "logs/" + self.cfg["logs"].get(c, c).strip("/") + "/"
-        logs = [v for k, v in self.logs.items() if k.startswith(prefix)]
+        code = "campaigns/" + c + "/"
+        logs = []
+        for key, log in self.logs.items():
+            if key.startswith((prefix, code)):
+                relative = key[len(code if key.startswith(code) else prefix) :]
+                item = dict(log, relative=relative, sources=[key])
+                if c in self.managed or key.startswith(code):
+                    date = re.findall(
+                        r"(?<!\d)(20\d\d)[-_.]?([01]\d)[-_.]?([0-3]\d)(?!\d)", relative
+                    )
+                    batch = snapshot(code + relative, self.depth)
+                    item["run"] = "-".join(date[-1]) if date else batch or "默认批次"
+                elif "/" not in relative:
+                    item["run"] = read_log("logs/" + Path(relative).name, "", item["stamp"])["run"]
+                logs.append(item)
         files = []
         for k, f in self.files.items():
             if not k.startswith("campaigns/" + c + "/") or not k.lower().endswith(".sas"):
                 continue
-            matching = [l for l in logs if l["stem"] == Path(k).stem.lower()]
             snap = snapshot(k, self.depth)
-            if snap:
-                label = re.sub(r"[^a-z0-9]", "", snap.split("/")[-1].lower())
-                matching = [
-                    l for l in matching if label in re.sub(r"[^a-z0-9]", "", l["path"].lower())
-                ]
             files.append(
                 dict(
                     path=k,
@@ -282,23 +329,85 @@ class Project:
                     obsolete=bool(
                         re.search(
                             r"(?i)xxx|(?:^|/)archive(?:[/_. -]|$)|(?:^|[/_. -])(?:obsolete|backup|废弃)(?:[/_. -]|$)",
-                            k[len("campaigns/" + c + "/"):],
+                            k[len("campaigns/" + c + "/") :],
                         )
                     ),
                     group=clean_key(k),
                     stamp=f["stamp"],
                     modified=datetime.fromtimestamp(f["stamp"] / 1e9).isoformat(timespec="seconds"),
-                    logs=sorted(matching, key=lambda l: l["stamp"], reverse=True),
+                    logs=[],
                 )
             )
+        # Treat sibling dates as competing snapshots only if programs repeat.
+        groups = {}
+        for f in files:
+            snap = f["snapshot"]
+            if snap:
+                parent = snap.rpartition("/")[0]
+                rel = f["path"][len(code) + len(snap) + 1 :]
+                groups.setdefault((parent, rel.rpartition("/")[0], f["group"]), set()).add(snap)
+        competing = {s for group in groups.values() if len(group) > 1 for s in group}
+        if len({s.rpartition("/")[0] for s in competing}) > 1:
+            competing.clear()  # Independent version families need folder review.
+        for f in files:
+            if f["snapshot"] not in competing:
+                f["snapshot"] = ""
+        by_stem = {}
+        for f in files:
+            by_stem.setdefault(Path(f["path"]).stem.lower(), []).append(f)
+
+        def compact(value):
+            return re.sub(r"[^a-z0-9]", "", value.casefold())
+
+        for log in logs:
+            raw = Path(log["path"]).stem.lower().removesuffix(".sas")
+            candidates = by_stem.get(raw) or by_stem.get(log["stem"], [])
+            if not candidates:
+                continue
+            dirs = [d.casefold() for d in log["relative"].split("/")[:-1]]
+
+            def score(f, dirs=dirs):
+                parts = f["path"][len(code) :].casefold().split("/")[:-1]
+                exact = 0
+                for a, b in zip(reversed(parts), reversed(dirs)):
+                    if a != b:
+                        break
+                    exact += 1
+                snap = compact(f["snapshot"].split("/")[-1])
+                batch = bool(snap and any(compact(d).startswith(snap) for d in dirs))
+                return (batch, exact, sum(1 for d in parts if d in dirs))
+
+            best = max(map(score, candidates))
+            winners = [f for f in candidates if score(f) == best]
+            if len(winners) != 1:
+                for f in winners:
+                    f.setdefault("ambiguous", []).append(log["path"])
+                continue
+            group = winners[0]["logs"]
+            duplicate = next(
+                (
+                    v
+                    for v in group
+                    if v["rev"] == log["rev"]
+                    and v["run"] == log["run"]
+                    and Path(v["path"]).name.casefold() == Path(log["path"]).name.casefold()
+                    and v["path"].split("/")[0] != log["path"].split("/")[0]
+                ),
+                None,
+            )
+            if duplicate:
+                duplicate["sources"].append(log["path"])
+            else:
+                group.append(log)
         # Separate same-named programs in independent subdirectories.
         for f in files:
-            folder = f["path"][len("campaigns/" + c + "/"):].rpartition("/")[0]
+            f["logs"].sort(key=lambda v: v["rank"], reverse=True)
+            folder = f["path"][len("campaigns/" + c + "/") :].rpartition("/")[0]
             f["group"] = folder.replace(f["snapshot"], "", 1).strip("/") + "/" + f["group"]
         return sorted(files, key=lambda f: natural(f["path"])), logs
 
     def recommend(self, c, snap=None, run=None):
-        files, logs = self.inventory(c)
+        files, _ = self.inventory(c)
 
         def score(f):
             successes = [
@@ -331,11 +440,15 @@ class Project:
                 groups.setdefault(f["group"], []).append(f)
 
         def order(f):
-            path = f["path"][len("campaigns/" + c + "/"):].replace(f["snapshot"], "", 1).lstrip("/")
+            path = (
+                f["path"][len("campaigns/" + c + "/") :].replace(f["snapshot"], "", 1).lstrip("/")
+            )
             stages = ["环境", "数据准备", "基础客群", "清洗", "预统计", "质检", "渠道"]
+            hint = r"(?i)^(?:\d+|[a-z][_. -])"
+            ranked = path if re.match(hint, path) else path.split("/")[-1]
             return (
-                (0, natural(path))
-                if re.match(r"(?i)^(?:\d+|[a-z][_. -])", path)
+                (0, natural(ranked), natural(path))
+                if re.match(hint, ranked)
                 else (1, stages.index(f["stage"]), natural(path))
             )
 

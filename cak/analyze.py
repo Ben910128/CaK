@@ -61,13 +61,6 @@ class Session:
         files, rawlogs = project.inventory(c)
         for f in files:
             match = [l for l in f["logs"] if l["run"] == draft["run"] and l["status"] != "FAILED"]
-            same = [
-                t
-                for t in files
-                if t["path"].split("/")[-1].lower() == f["path"].split("/")[-1].lower()
-            ]
-            if len(same) > 1 and not f["snapshot"]:
-                match = []
             self.filelogs[f["path"]] = match
         self.n = 0
         self.path = ""
@@ -739,10 +732,13 @@ class Session:
             from .lineage import lineage
 
             attrs = lineage(self.steps, self.p.meta, self.c)["attributes"]
-            found = {a["field"] for a in attrs if a["table"] == "WRK.BASE"}
+            final = next((w["id"] for s in reversed(self.steps) for w in reversed(s["writes"])
+                          if w["table"] == "WRK.BASE"), None)
+            found = {a["field"] for a in attrs if a["version"] == final}
             if found != set(base_columns):
                 self.issue(
                     "Base 结构需核对，未推得列 " + ", ".join(sorted(set(base_columns) - found)[:20])
+                    + "，仅代码中存在 " + ", ".join(sorted(found - set(base_columns))[:20])
                 )
         for n in self.nodes:
             for f in self.filelogs.get(n["path"], []):

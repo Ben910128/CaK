@@ -84,6 +84,12 @@ async function home(){
  if(dirty&&!confirm('重新扫描会放弃未保存的修改。继续吗？'))return
  const p=await api('project')
  clearSession();project=p;dialog.close();show(1)
+ const incoming=handoff.get('intake')
+ if(incoming&&/^[a-z0-9]{7}$/i.test(incoming)&&document.documentElement.dataset.cak){
+  handoff.delete('intake')
+  const env=await api('env')
+  return env.settings.host?startView(env,incoming.toUpperCase()):environmentView(env.settings)
+ }
  const available=p.campaigns.filter(c=>c.count)
  const review=handoff.get('review')
  if(review&&available.some(c=>c.name===review))return openCampaign(review,3)
@@ -117,6 +123,7 @@ function show(next){
  app.innerHTML=header()+`<main class="content"><div class="intro"><div class="grow"><h1>${title}</h1>
  <p class="muted">${init?'已扫描 '+project.campaigns.length+' 个 Campaign 和 '+project.macros.length+' 个宏定义。选择 Campaign 后可以切换步骤。':X?esc(C)+' 的执行脚本使用了 '+usedCount+' 个宏定义。点击宏名查看原文、输入输出与审核记录。':'可先审核项目宏库，再回到第一步选择 Campaign。'}</p></div>
  <input type="search" class="queue" placeholder="${init?'搜索 Campaign':'搜索宏名或路径'}">
+ ${init&&document.documentElement.dataset.cak?B('intake-env','环境设置')+B('intake-start','按 ID 分析','main'):''}
  ${init?B('help','目录说明',''):''}
  ${X?B('stage',init?'审核公共宏 →':'编辑执行 DAG →','main',stage+1):''}</div>
  ${init?'<div class="path">'+esc(project.root)+'</div>':''}
@@ -355,7 +362,7 @@ function render(){
  app.className='review'
  const snaps=[...new Set(X.files.map(f=>f.snapshot).filter(Boolean))]
  app.innerHTML=header()+`<div class="toolbar">
- ${B('files','文件','plain narrow')}
+ ${B('files','文件','plain narrow')+B('intake-tree','目录视图')+B('intake-schema','表结构')}
  ${B('mode','执行 DAG',list?'plain':'on','dag')+B('mode','执行列表',list?'on':'plain','list')}
  ${list?'':B('scale','−','plain','-1')+B('scale',Math.round(zoom*100)+'%','plain','0')+B('scale','＋','plain','1')}
  <span class="grow"></span>
@@ -397,6 +404,7 @@ function code(text,line,other){
 
 async function act(a,id){
  const i=Number(id)
+ if(a.startsWith('intake-'))return intakeAction(a.slice(7),id)
  if(a.startsWith('k-'))return knowledgeAction(a,id)
  switch(a){
  case 'gt':return openGround(false)

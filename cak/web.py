@@ -51,6 +51,8 @@ def create(root, port):
                 )
             if key in (
                 "/app.js",
+                "/intake.js",
+                "/intake.css",
                 "/app.css",
                 "/fields.js",
                 "/knowledge.js",
@@ -81,6 +83,22 @@ def create(root, port):
                     raise ValueError("请求长度不正确")
                 x = json.loads(self.rfile.read(size))
                 with lock:
+                    if x["action"] in (
+                        "env",
+                        "configure",
+                        "connection",
+                        "lookup",
+                        "sync",
+                        "prepare",
+                        "fetch",
+                        "import",
+                    ):
+                        if not hasattr(self.server, "operation"):
+                            raise ValueError("请用业务项目入口 setup 启用采集")
+                        if self.server.agent:
+                            self.server.agent.close()
+                            self.server.agent = None
+                        return self.reply(200, encode(self.server.operation(x)))
                     write = x["action"] in [
                         "save",
                         "publish",

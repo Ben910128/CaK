@@ -2,6 +2,7 @@
 
 import re
 
+from .metadata import logical
 from .analyze import norm, unique
 from .sas import mask, split_args
 
@@ -27,7 +28,7 @@ def lineage(steps, metadata, c):
             aliases[t] = r
             aliases[t.split(".")[-1]] = r
             columns[t] = schemas.get(
-                (r["producer"], t), metadata.get(c + "/" + t, metadata.get(t, []))
+                (r["producer"], t), metadata.get(c + "/" + t, metadata.get(t, metadata.get(logical(t), [])))
             )
             tables.append(dict(source=r["id"], producer=r["producer"], target=st["id"]))
         for a in re.finditer(r"(?i)\b(?:from|join)\s+([\w.]+)\s+(?:as\s+)?(\w+)", code):

@@ -8,6 +8,7 @@ from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
 from .baseline import verify
+from .metadata import schema_snapshot
 from .project import digest, encode, now
 from .workbook import display, workbook
 
@@ -204,11 +205,7 @@ def freeze(p, c, d, x):
         notes="核实原路径、库、编码和运行参数。分析值未注入执行代码。",
     )
     tables = {v["table"] for s in r["steps"] for v in s["reads"] + s["writes"]}
-    relevant = tables | {c + "/" + t for t in tables}
-    schema = {
-        key: {k: v for k, v in data.items() if k in relevant}
-        for key, data in (("columns", p.meta), ("keys", p.keys))
-    }
+    schema = schema_snapshot(p,c,tables)
     return r, files, dict(inventory=x["files"], selection=sel, issues=r["issues"]), schema
 
 

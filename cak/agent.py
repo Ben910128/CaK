@@ -1,5 +1,6 @@
 """One local workflow. Only the interactive server receives review operations."""
 
+from .metadata import review as schema_review
 from .analyze import analyze
 from .baseline import package, read, validate, verify
 from .lineage import lineage
@@ -36,7 +37,7 @@ class Agent:
                         for k in p.files
                     ),
                     logs=sum(
-                        k.startswith("logs/" + p.cfg["logs"].get(c, c).strip("/") + "/")
+                        k.startswith(("logs/" + p.cfg["logs"].get(c, c).strip("/") + "/", "campaigns/" + c + "/"))
                         for k in p.logs
                     ),
                     draft=p.get("draft/" + c) is not None,
@@ -136,6 +137,7 @@ class Agent:
             versions=p.get("versions/" + c, []),
             resources=[k for k in p.files if k.startswith(SHARED + ("campaigns/" + c + "/",))],
             result=res,
+            schema=schema_review(p,c,res,report),
         )
 
     def query(self, x):

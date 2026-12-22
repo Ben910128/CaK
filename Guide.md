@@ -1,4 +1,4 @@
-# CaK 2.0 使用指南 · Windows 与 VS Code
+# CaK 2.1 使用指南 · Windows 与 VS Code
 
 第一次使用，建议用自带的 `deposit/campaign1` 跑一遍。你会看到 CaK 怎样从 15 个 SAS 文件中选出 12 个脚本、生成执行图，并把 `WRK.CLEAN.METRIC_WAN` 追溯到原始金额字段。
 
@@ -11,7 +11,7 @@
 - Windows 上可运行的 Python 3.9 或更高版本，建议 3.11 或 3.12。
 - VS Code 和 Microsoft 发布的 **Python** 扩展。按 `Ctrl+Shift+X` 可以查找扩展。
 - 要通过对话操作，请登录公司允许使用的 Codex 或 GitHub Copilot。没有 AI 扩展也能在本机运行示例工作台。
-- CaK 使用 Python 标准库，不需要安装 pip 依赖或 SAS。下载 ZIP 的方式也不需要 Git。
+- 本地静态分析只用 Python 标准库。SFTP 接入需要安装可选依赖。下载 ZIP 的方式也不需要 Git。
 
 从 GitHub 仓库选择 **Code → Download ZIP**，通常得到 `CaK-main.zip`。收到同事分发的 `CaK-Windows.zip` 也可以直接使用。将 ZIP 完整解压到可写目录，不要在压缩包内直接运行。
 
@@ -28,7 +28,7 @@
 1. 在 VS Code 选择 **File → Open Folder**，打开程序目录。如果只看到另一个同名文件夹，再进入一层。
 2. 按 `Ctrl+Shift+P`，运行 **Python: Select Interpreter**，选择 Python 3.9 或以上的解释器。
 3. 打开 `install.py`，点击编辑器右上角的 **Run Python File**。也可以右键选择 **Run Python → Run Python File in Terminal**。无需手动输入终端命令。
-4. 查看输出。成功时会显示 `version`、`engine`、`launcher` 和 `integrations`。2.0.0 首次安装显示 `"verified": false` 是正常的。这个字段表示本次是否使用了单独的 `--check` 校验模式。
+4. 查看输出。成功时会显示 `version`、`engine`、`launcher` 和 `integrations`。2.1.0 首次安装显示 `"verified": false` 是正常的。这个字段表示本次是否使用了单独的 `--check` 校验模式。
 5. 按 `Ctrl+Shift+P`，执行 **Developer: Reload Window**。随后用 **File → Open Folder** 切换到刚才准备的空示例目录，新建对话。
 
 可以在 Windows 文件资源管理器的地址栏输入 `%USERPROFILE%\.cak`。安装后应看到 `launch.py`、`installed.json` 和 `releases` 目录。
@@ -39,6 +39,70 @@
 | GitHub Copilot | 在 Agent 列表选择 **CaK**。使用下文的自然语言请求时省略开头的 `$cak`。 |
 
 两种入口都使用当前项目下的任务和审核数据。客户端是否展示自定义入口取决于版本与组织设置。默认只有主控入口全局可见，专项工作流由主控按需加载。
+
+
+<a id="campaign-id"></a>
+## 从 Campaign ID 开始
+
+使用真实项目时，先完成上面的用户级安装，在 VS Code 打开独立的业务项目。旧版用户从新版目录运行 `install.py`，重载窗口并重启本机工作台。保留原项目及其任务和审批库。
+
+### 一次性准备
+
+本地分析可离线运行。通过 SFTP 同步时，请让 IT 在运行 CaK 的同一 Python 环境安装 `requirements-sftp.txt` 所列的 Paramiko 及其依赖。离线 ZIP 不含第三方安装包。若 IT 提供了与 Windows、处理器及 Python 版本匹配的完整 wheel 目录，可将下面的 Python 文件放在解压目录中，修改路径后在 VS Code 运行。
+
+```python
+from pathlib import Path
+import subprocess
+import sys
+
+requirements = Path(__file__).with_name("requirements-sftp.txt")
+subprocess.run([
+    sys.executable, "-m", "pip", "install", "--no-index",
+    "--find-links", r"D:\ApprovedWheels", "-r", str(requirements)
+], check=True)
+```
+
+请向管理员核实主机密钥并配置用户目录下的 `.ssh/known_hosts`。非默认端口使用 `[host]:port` 记录。工作台拒绝未知或变更的密钥。密码只在本机工作台按次输入，也可留空使用已配置的 SSH 密钥。不要在对话或启动参数中输入密码。
+
+1. 在正式业务目录输入 `$cak setup`。首次使用时先初始化正式项目，打开返回的本机工作台地址，点击 **项目初始化 → 环境设置**。
+2. 填写 SFTP 主机、端口、用户名，以及 SAS 和 SFTP 都能按相同绝对路径访问的可写结果目录，例如 `/home/me/cak_exports`。提前在服务器上准备此目录。
+3. 点击 **增加根目录**，逐项选择类型、填写唯一别名和绝对路径。可以勾选启用、停用或移除。可测试连接后保存。设置只属于当前项目。
+
+| 类型 | 别名示例 | 路径示例 |
+|---|---|---|
+| Campaign 代码 | deposit | `/team/deposit/campaigns` |
+| Campaign 代码 | wealth | `/team/wealth/campaigns` |
+| 公共 Macro | shared_macro | `/team/common/macros` |
+| Include / Libname | shared_lib | `/team/common/libname` |
+| 本地同步日志 | sharepoint | `D:\SharePoint\Campaign Logs` |
+
+### 同步、审核和采集
+
+1. 输入 `$cak A1B2C3D`，或在 **按 ID 分析** 输入七位 ID。代码根目录下的直接子目录以 ID 开头，例如 `a1b2c3d 存款客户`。多个命中时先选择一个来源，之后按绑定路径刷新。若路径改变，先核实来源。另一套同 ID 代码可放在独立项目。
+2. Campaign 内递归保留所有子目录，只下载 `.sas`、`.inc`、`.log`，扩展名不区分大小写。公共资源只取 SAS 和 INC。SharePoint 使用本地已同步的 ID 目录或其父目录，只读 LOG。符号链接跳过。数据集、Excel、普通 TXT 和 CSV 均不在代码下载范围。
+3. 进入 **执行 DAG → 目录视图**，复核批次、候选、日志和废弃代码。各子目录共同组成一个 DAG。按目录或文件调整范围，应用后检查执行顺序，可撤销。处理宏变量后保存草稿。
+4. 打开 **表结构 → 生成采集 SAS**。默认全扫 WRK、OUT、SEN 的列信息，其他自有库可在生成前补充 Libref。WORK 靠静态推断。公共库只采集当前已解析且缺少结构的引用表。相同表名末尾的有效年月或年月日共用一份结构，例如 `ODS.DEP_202611` 和 `ODS.DEP_202612`。可勾选重新采集公共表。检查未解析变量和采集范围。
+5. 在 VS Code 的 SAS 会话中自行执行所需的环境设置和 Libref 分配，再在**同一会话**运行页面给出的本地 SAS 文件。CaK 不执行 libname.sas 或 Campaign 代码。程序从 dictionary.columns 导出字段信息，不读取业务数据行。
+6. 在 **表结构 → 导入已有结果** 取回本次指定的远端 CSV，或选择本地副本。新请求会替代旧请求。若输入或草稿已变化，请重新生成。核对序号、字段、Label、Type、Length、Format、Informat 以及物理结构与最后一次写入的差异。检查未返回的库和表。导入会刷新本次全库范围，公共缓存按逻辑表复用。
+7. 原任务自动重算到审核点。完成审核和基线确认后输入 `$cak resume A1B2C3D`。只需预览草稿时可明确要求加 `--preview`。同步和采集不会代替人工审批。
+
+### 刷新与恢复
+
+`$cak refresh A1B2C3D` 重新检查已绑定来源，按路径、大小、修改时间增量读取。若怀疑远端有同大小、同时间的修改，勾选重新读取所有文件。同步会将被替换或已移除的托管文件移入项目 `.cak/history/`，遇到本地内容冲突时停止。建议把手工维护的源码与同步目录分开。
+
+使用 Python 入口时，向用户目录下的 `.cak/launch.py` 分别传入以下参数。每个参数单独传递，可加 `--project` 和项目路径。交互环境中同步操作会提示输入密码，配置好 SSH 密钥时加 `--key`。
+
+| 目的 | 参数 |
+|---|---|
+| 打开本机工作台 | `setup` |
+| 只查候选 | `lookup A1B2C3D` |
+| 首次同步 | `campaign A1B2C3D`，有歧义时加 `--choice` 和选定的完整远端路径 |
+| 增量刷新 | `refresh A1B2C3D`，可加 `--force` |
+| 生成 SAS | `prepare A1B2C3D`，可加 `--extra` 和额外库名，`--force` 刷新公共表 |
+| 取回或导入 | `fetch A1B2C3D` 或 `import A1B2C3D --csv` 加本地文件路径 |
+| 离线续跑 | `resume A1B2C3D` |
+
+请将业务项目保存在公开仓库以外。项目的 `.cak/` 包含本地环境、服务器路径、来源清单、采集请求、字段字典和历史文件。不要将这些内容、源文件、日志、审核数据库和交付物提交到公共仓库。
 
 ## 3. 跑通第一个 Campaign
 

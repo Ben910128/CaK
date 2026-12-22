@@ -1,12 +1,14 @@
-# CaK 2.0 · 部门安装与使用指南
+# CaK 2.1 · 部门安装与使用指南
 
 ## 交给同事的三个步骤
 
-1. 解压 `CaK-Windows.zip` 到新的程序目录。在 VS Code 打开其中的 CaK 文件夹，选择 Python 3.9 或更高版本，打开 `install.py`，点击「运行 Python 文件」。看到版本号 2.0.0 和入口路径后即安装完成。安装器不下载依赖，不需要改 PATH。公司需要允许相应的 VS Code 扩展及本机 Python 程序。
+1. 解压 `CaK-Windows.zip` 到新的程序目录。在 VS Code 打开其中的 CaK 文件夹，选择 Python 3.9 或更高版本，打开 `install.py`，点击「运行 Python 文件」。看到版本号 2.1.0 和入口路径后即安装完成。安装器不下载依赖，不需要改 PATH。公司需要允许相应的 VS Code 扩展及本机 Python 程序。
 2. 重新加载 VS Code 窗口，打开一个独立的业务项目文件夹，例如 `D:\Projects\RetailBanking`。新建对话。Codex 输入 `$cak`，Copilot 在 Agent 列表选择 **CaK**。使用个人配置受限时可用下方的 Python 入口。
 3. 在新的空文件夹中试用时，输入「请在当前目录初始化 CaK 内置示例，分析 deposit/campaign1，给我审核链接」。Codex 用户可在句首加 `$cak`。看到项目名和任务号后，浏览器完成审核。在同一个项目的新对话输入「继续任务 任务号」。也可以换用另一种客户端。
 
 ## 正式项目
+
+使用 SFTP 时按 [从 Campaign ID 开始](Guide.md#campaign-id) 准备可选依赖和主机密钥。项目 `.cak/` 存放环境、来源清单、历史文件与字段字典，须同其他项目输入一起保密和备份。
 
 用本地业务目录作为 VS Code 工作区。若有现成的 CaK 数据目录，先备份并确认其 `config.json`、`source` 和 `metadata` 的位置。请勿将个人项目放进安装目录。项目按目录划分，当前目录或其最近的上级目录应含 CaK 的 `project.json`。多根工作区应显式指定业务目录。
 
@@ -54,7 +56,7 @@ RetailBanking/
 
 | 用户主目录中的位置 | 内容 |
 |---|---|
-| `.cak/releases/<版本摘要>/` | Python 分析引擎、工作台、14 项内部工作流及合成示例 |
+| `.cak/releases/<版本摘要>/` | Python 分析引擎、工作台、17 项内部工作流及合成示例 |
 | `.cak/installed.json` 和 `.cak/launch.py` | 当前版本记录和启动入口 |
 | `.agents/skills/cak/` | 全局 Codex 主控入口 |
 | `.codex/agents/cak.toml` | Codex 自定义 Agent 定义，可用方式取决于客户端 |

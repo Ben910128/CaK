@@ -1,6 +1,6 @@
 # CaK · Code as Knowledge
 
-CaK 面向一个人在本机审核多个 SAS Campaign。主流程在 Python 和浏览器中可独立使用。VS Code 中的 Codex 作为同一个 Agent，使用随项目提供的 14 个 Skills 协助分析。Python 不调用模型、SAS、外部数据库或网络服务，只监听本机浏览器连接。使用 Codex 时仍须遵守公司的模型授权和数据边界。
+CaK 面向一个人在本机审核多个 SAS Campaign。主流程在 Python 和浏览器中可独立使用。VS Code 中的 Codex 作为同一个 Agent，使用随项目提供的 17 个 Skills 协助分析。静态分析离线运行。项目工作台可按需通过 SFTP 同步源文件及取回字段字典，SAS 采集程序由用户自行执行。使用 Codex 时仍须遵守公司的模型授权和数据边界。
 
 **[Windows 与 VS Code 使用指南](Guide.md)** · 安装 CaK、试跑 deposit/campaign1、审核执行图并从断点继续。
 
@@ -13,7 +13,9 @@ CaK 面向一个人在本机审核多个 SAS Campaign。主流程在 Python 和�
 - **构建离线包**　运行 `build.py`，在当前目录生成 `CaK-Windows.zip`。请将真实项目、审核数据库和交付包保存在仓库外。
 - **验证**　用 Python 的 unittest 在 `tests/` 目录中发现并运行测试，再运行 `test_advanced.py` 验证四个 Campaign。静态检查不能替代 SAS 执行验证。
 
-## CaK 2.0 部门分发
+## CaK 2.1 部门分发
+
+用 `$cak setup` 增加代码、公共资源和本地日志根目录，随后用 `$cak A1B2C3D` 开始。详见 [从 Campaign ID 开始](Guide.md#campaign-id)。
 
 第一次安装请先看 [部门安装与使用指南](Deploy.md)。在新的解压目录运行 `install.py`，然后使用 VS Code 打开业务项目。Codex 输入 `$cak`，Copilot 选择 CaK。全局入口和 Python 分析引擎按用户安装，任务和审核数据按项目保存。无需安装新的 VS Code 扩展。已有任务仍可按原来的步骤使用。
 
@@ -51,7 +53,7 @@ CaK 面向一个人在本机审核多个 SAS Campaign。主流程在 Python 和�
 
 ## 从 Windows 开始
 
-1. 解压完整目录，保留隐藏的 `.agents`。在 VS Code 中打开含 `start.py` 的 **CaK 根目录**。选择已安装的 Python 3.9 或更高版本，建议 3.11 或 3.12。只用标准库，无需 pip、Node 或管理员权限。
+1. 解压完整目录，保留隐藏的 `.agents`。在 VS Code 中打开含 `start.py` 的 **CaK 根目录**。选择已安装的 Python 3.9 或更高版本，建议 3.11 或 3.12。本地试用只用标准库。SFTP 接入另需可选依赖。
 2. 在编辑器打开 `start.py`，使用 Python 的“运行 Python 文件”功能。入口会自动创建 `workspace` 目录，打开 http://127.0.0.1:8767/ 。保留这个 Python 进程。启动失败时检查终端的报错，端口被占用可给 Python 入口传入 `--port 0`。停止时使用 VS Code 的停止按钮或 Ctrl+C。
 3. 把 SAS 和日志复制到下表目录，保留原始修改时间，再点“重新扫描”。不需要改 Python。首次试用可先运行 `start_demo.py`，打开端口 8768，演示状态单独写入 `example`。
 4. 在工作台右上角填写审核人。先在公共宏页查看需要的定义、补充审核说明，再审核 Campaign。审批仅代表分析选择。姓名是单人环境的署名，未接入公司身份认证。

@@ -6,6 +6,7 @@ import tempfile
 from pathlib import Path
 
 from .lineage import lineage, trace
+from .metadata import schema_snapshot
 from .project import VERSION, digest, encode, now
 from .sas import hidden
 
@@ -155,10 +156,7 @@ def package(p, c, d, a, actor, parent, history):
         write("analysis/attributes.json", report["attributes"])
         # Keep only relevant schema rows in this Campaign's frozen snapshot.
         tables = {r["table"] for s in a["steps"] for r in s["reads"] + s["writes"]}
-        relevant = tables | {c + "/" + t for t in tables}
-        write("analysis/schema.json", dict(
-            columns={k:v for k,v in p.meta.items() if k in relevant},
-            keys={k:v for k,v in p.keys.items() if k in relevant}))
+        write("analysis/schema.json", schema_snapshot(p,c,tables))
         write(
             "preparation_report.md",
             f"# {c} · {bid}\n\n审核人 {actor}。未运行 SAS。静态血缘仅供复核。\n\n"

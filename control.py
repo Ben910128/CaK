@@ -13,7 +13,9 @@ from pathlib import Path
 from urllib.parse import quote
 
 import harness as h
+from cak.intake import identifier
 from cak.project import DEFAULT, encode
+from cak.workflow import project_action
 
 from cak.web import create as create_web
 
@@ -58,6 +60,7 @@ def check_layout(root):
         "output",
         "proposals",
         ".cak-tasks",
+        ".cak",
         "delivery",
         "knowledge/code_knowledge.db",
     ):
@@ -164,6 +167,15 @@ def workspace_key(root, meta):
 def web_server(root, meta):
     """Expose an opaque project ID for detecting a different process at a saved URL."""
     server = create_web(root, meta["port"])
+
+    def operation(x):
+        result = project_action(root, meta, x)
+        if "task" in result:
+            with h.exclusive(h.STORE):
+                index(root, meta)
+        return result
+
+    server.operation = operation
     base = server.RequestHandlerClass
 
     class ProjectHandler(base):
@@ -258,11 +270,40 @@ def execute(args):
         project_id=meta["id"],
         skills=str(HOME / ".agents/skills"),
     )
-    if args.action == "serve":
+    if args.action in ("setup", "serve"):
         return serve(root, meta)
     if args.action in ("init", "info"):
         with h.exclusive(h.STORE):
             return dict(info, delivery=index(root, meta), depth=meta["depth"])
+    if args.action in ("campaign", "refresh", "lookup", "prepare", "fetch", "import"):
+        x = dict(
+            action={"campaign": "sync", "refresh": "sync"}.get(args.action, args.action),
+            campaign=args.campaign,
+            id=args.campaign,
+            choice=args.choice,
+            force=args.force,
+            extra=args.extra,
+        )
+        if x["action"] in ("sync", "lookup", "fetch") and not args.key:
+            if not sys.stdin.isatty():
+                raise ValueError("请在本机 setup 工作台输入密码，或已配置 SSH 密钥时使用 --key")
+            from getpass import getpass
+
+            x["password"] = getpass("SFTP password: ")
+        if args.action == "import":
+            if not args.csv or args.csv.suffix.lower() != ".csv":
+                raise ValueError("请通过 --csv 指定本次采集的 CSV")
+            x["csv"] = args.csv.read_text(encoding="utf-8-sig")
+        result = project_action(root, meta, x)
+        if "task" in result:
+            with h.exclusive(h.STORE):
+                result["delivery"] = index(root, meta)
+        return result
+    if args.action == "resume" and args.campaign:
+        if args.task:
+            raise ValueError("请只指定一个任务")
+        args.task = identifier(args.campaign)
+        args.campaign = None
     args.workspace = root
     if args.action == "analyze":
         args.port = meta["port"]
@@ -305,7 +346,22 @@ def execute(args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    parser.add_argument("action", choices=("init", "info", "serve", *ACTIONS))
+    parser.add_argument(
+        "action",
+        choices=(
+            "init",
+            "info",
+            "serve",
+            "setup",
+            "campaign",
+            "refresh",
+            "lookup",
+            "prepare",
+            "fetch",
+            "import",
+            *ACTIONS,
+        ),
+    )
     parser.add_argument("campaign", nargs="?")
     parser.add_argument("--project", type=Path)
     parser.add_argument("--task")
@@ -318,10 +374,32 @@ def main():
     parser.add_argument("--truth", type=Path)
     parser.add_argument("--table")
     parser.add_argument("--field")
+    parser.add_argument("--key", action="store_true")
+    parser.add_argument("--force", action="store_true")
+    parser.add_argument("--choice")
+    parser.add_argument("--extra", default="")
+    parser.add_argument("--csv", type=Path)
     args = parser.parse_args()
+    if (
+        args.action in ("campaign", "refresh", "lookup", "prepare", "fetch", "import")
+        and not args.campaign
+    ):
+        parser.error("请提供 Campaign ID")
     if args.action != "init" and any([args.sample, args.depth, args.name, args.port is not None]):
         parser.error("示例、层级、名称与端口只适用于 init")
-    if args.campaign and args.action not in ("analyze", "trace", "benchmark", "ground-truth"):
+    if args.campaign and args.action not in (
+        "analyze",
+        "trace",
+        "benchmark",
+        "ground-truth",
+        "campaign",
+        "refresh",
+        "lookup",
+        "prepare",
+        "fetch",
+        "import",
+        "resume",
+    ):
         parser.error("请用 --task 指定任务")
     if args.action == "deliver" and args.until:
         parser.error("交付不支持 --until")

@@ -1,0 +1,2 @@
+# Optional. The offline analysis engine remains standard-library only.
+paramiko>=3.5,<5
